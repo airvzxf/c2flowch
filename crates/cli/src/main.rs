@@ -94,7 +94,7 @@ enum Commands {
         #[arg(short, long, value_enum, default_value_t = Format::Ascii)]
         format: Format,
         /// Write one file per function: OUTPUT for the first one and
-        /// OUTPUT-<function>.<ext> for the others
+        /// `OUTPUT-<function>.<ext>` for the others
         #[arg(short, long)]
         split_subroutines: bool,
         /// Color the text format with ANSI escapes

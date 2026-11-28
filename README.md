@@ -236,7 +236,8 @@ Every file in `resources/c` is a test case: its YAML and text drawing are
 kept as snapshots, and its layout is checked at every level of detail (no
 line through a symbol, no label over a line, every jump routed).
 
-See [PROJECT.md](./PROJECT.md) for the design and the roadmap, and
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the checks a pull request
+needs, [PROJECT.md](./PROJECT.md) for the design and the roadmap, and
 [CHANGELOG.md](./CHANGELOG.md) for the changes.
 
 ## License
