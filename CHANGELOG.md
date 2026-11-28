@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The documentation of the `c2flowch` crate builds again: a `--help` text
+  had `<function>` and `<ext>`, which rustdoc read as HTML tags.
+
+### Added
+
+- `CONTRIBUTING.md`: how to build, the checks a pull request needs and
+  how a release is made.
+- CI also builds the documentation of the `c2flowch` crate.
+
 ## 2.5.6
 
 ### Fixed
