@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/airvzxf/c2flowch/security/advisories/new
+    about: Report a vulnerability privately; see SECURITY.md.

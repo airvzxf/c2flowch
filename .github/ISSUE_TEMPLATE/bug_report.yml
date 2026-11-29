@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Bug report
+description: A wrong drawing, a crash or an error message that should not happen.
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: C code
+      description: The smallest piece of C code that shows the problem.
+      render: c
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The command you ran, with its options (or "web demo").
+      placeholder: c2flowch parse main.c --level 3 && c2flowch render main.yaml -f svg
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Level of detail
+      options: ["1", "2", "3", "4", "5"]
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What you see
+      description: The output, the error or a screenshot of the drawing.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `c2flowch --version`, or the version shown by the web demo.
+    validations:
+      required: true

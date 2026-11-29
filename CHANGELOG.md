@@ -12,6 +12,8 @@
 - `CONTRIBUTING.md`: how to build, the checks a pull request needs and
   how a release is made.
 - CI also builds the documentation of the `c2flowch` crate.
+- Issue forms for bug reports and ideas, a link to private security
+  reports, and a pull request checklist.
 
 ## 2.5.6
 
