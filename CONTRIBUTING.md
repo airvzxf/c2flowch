@@ -32,13 +32,14 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS='-D warnings' cargo doc -p c2flowch -p c2flowch-core -p c2flowch-wasm --no-deps --locked
 cargo test --workspace --locked
-bash scripts/pipeline.bash      # then check `git status resources/`
+bash scripts/pipeline.bash      # then look at the drawings it writes in resources/
 ```
 
 - **New C samples:** a file added to `resources/c` becomes a test case.
-  Accept its snapshots with `cargo insta review` and commit the files
-  that `pipeline.bash` writes in `resources/`.
-- **Changed drawings:** if `resources/` changes, explain why in the pull
+  Accept its snapshots with `cargo insta review` and commit them with the
+  C file. The drawings that `pipeline.bash` writes in `resources/` are
+  ignored by git.
+- **Changed drawings:** if a snapshot changes, explain why in the pull
   request; a drawing that changes by accident is a bug.
 - **Public API:** every public item of `c2flowch-core` needs a doc
   comment; the crate warns on missing docs and CI treats warnings as
