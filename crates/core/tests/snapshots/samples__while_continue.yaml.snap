@@ -1,0 +1,36 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: while_continue.c
+lang: en
+functions:
+- name: main
+  params:
+  - argc
+  - argv
+  entry: true
+  body:
+  - call: skip(argc)
+  - call: odd(argc)
+  - return: '0'
+- name: skip
+  params:
+  - n
+  body:
+  - while:
+      cond: n--
+      body:
+      - continue
+- name: odd
+  params:
+  - n
+  body:
+  - while:
+      cond: n--
+      body:
+      - if:
+          cond: n % 2 = 0
+          then:
+          - continue
+      - io: Print n

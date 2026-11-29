@@ -66,8 +66,8 @@ enum Commands {
         /// is a call symbol, and every function gets its own flowchart.
         #[arg(required = true)]
         input: Vec<PathBuf>,
-        /// The YAML file to write [default: the first INPUT with the .yaml
-        /// extension]
+        /// The YAML file to write, or `-` for standard output [default: the
+        /// first INPUT with the .yaml extension]
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// Level of detail
@@ -87,7 +87,8 @@ enum Commands {
     Render {
         /// The YAML file written by `parse`
         input: PathBuf,
-        /// The file to write [default: standard output]
+        /// The file to write, or `-` for standard output [default: standard
+        /// output]
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// Output format
@@ -118,6 +119,7 @@ fn main() -> Result<()> {
             split_subroutines,
             color,
         } => {
+            let output = output.filter(|p| !is_stdout(p));
             let color = match color {
                 Color::Always => true,
                 Color::Never => false,
@@ -130,6 +132,11 @@ fn main() -> Result<()> {
             render(&input, output.as_deref(), format, split_subroutines, color)
         }
     }
+}
+
+/// `-` as an output path means standard output.
+fn is_stdout(path: &Path) -> bool {
+    path.as_os_str() == "-"
 }
 
 fn parse(inputs: &[PathBuf], output: Option<PathBuf>, level: u8, lang: Language) -> Result<()> {
@@ -158,9 +165,13 @@ fn parse(inputs: &[PathBuf], output: Option<PathBuf>, level: u8, lang: Language)
     for w in &parsed.warnings {
         eprintln!("warning: {}:{w}", w.file);
     }
+    let yaml = parsed.program.to_yaml()?;
+    if output.as_deref().is_some_and(is_stdout) {
+        std::io::stdout().write_all(yaml.as_bytes())?;
+        return Ok(());
+    }
     let output = output.unwrap_or_else(|| inputs[0].with_extension("yaml"));
-    fs::write(&output, parsed.program.to_yaml()?)
-        .with_context(|| format!("writing {}", output.display()))?;
+    fs::write(&output, yaml).with_context(|| format!("writing {}", output.display()))?;
     eprintln!("Saved {}", output.display());
     Ok(())
 }

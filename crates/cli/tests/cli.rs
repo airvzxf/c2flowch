@@ -186,3 +186,51 @@ fn rejects_unknown_language() {
         .assert()
         .failure();
 }
+
+#[test]
+fn dash_writes_to_standard_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("prog.c");
+    fs::write(&c, CODE).unwrap();
+
+    let out = cmd()
+        .current_dir(dir.path())
+        .args(["parse", "prog.c", "-o", "-"])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("Saved").not())
+        .get_output()
+        .stdout
+        .clone();
+    let yaml = String::from_utf8(out).unwrap();
+    assert!(yaml.contains("name: twice"), "{yaml}");
+    assert!(!dir.path().join("-").exists());
+    assert!(!dir.path().join("prog.yaml").exists());
+
+    fs::write(dir.path().join("prog.yaml"), &yaml).unwrap();
+    cmd()
+        .current_dir(dir.path())
+        .args(["render", "prog.yaml", "-o", "-", "--color", "never"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Start"));
+    assert!(!dir.path().join("-").exists());
+}
+
+#[test]
+fn warns_about_preprocessor_conditions_in_a_function() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("p.c");
+    fs::write(
+        &c,
+        "int main() {\n#ifdef DEBUG\n  puts(\"debug\");\n#endif\n  return 0;\n}\n",
+    )
+    .unwrap();
+    cmd()
+        .args(["parse", c.to_str().unwrap()])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "line 2: #if inside a function: its code is drawn as if the condition were true",
+        ));
+}

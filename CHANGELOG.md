@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A loop whose body never reaches its end (for example
+  `while (n--) continue;`) no longer draws a piece of the back edge that
+  hangs below the last `continue`.
+- `(void)name;`, which only silences an "unused" warning, is no longer
+  drawn as a process symbol.
+- `-o -` writes to standard output in `parse` and `render`, instead of
+  creating a file named `-`.
+
+### Added
+
+- A warning for an `#if`/`#ifdef` without `#else` inside a function: its
+  code is drawn as if the condition were true.
+- Sample `resources/c/while_continue.c`.
+
 ## 2.5.7
 
 ### Fixed

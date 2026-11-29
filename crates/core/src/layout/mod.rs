@@ -480,18 +480,30 @@ impl Layout {
         let needs_rail = update.is_none() && leaves_with(body, false);
         out.place(col, bx, b_top);
 
+        // Lowest row of the back edge on the right.
+        let mut rail_end = be;
         if let Some(e) = col_exit {
             out.path(
                 vec![(bx, e), (bx, be), (rx, be), (rx, 0), (0, 0)],
                 End::Join,
             );
         } else if needs_rail {
-            out.path(vec![(rx, be), (rx, 0), (0, 0)], End::Join);
-            cont_targets.push(((rx, be), Dir::Right));
-            cont_targets.push(((rx, be), Dir::Up));
+            // Without a way out at the bottom of the body, the back edge
+            // starts at the row of the lowest `continue`, so no piece of it
+            // hangs below the last jump that joins it.
+            rail_end = out
+                .jumps
+                .iter()
+                .filter(|j| is_continue(&j.kind))
+                .map(|j| j.at.1)
+                .max()
+                .map_or(be, |y| y.clamp(1, be));
+            out.path(vec![(rx, rail_end), (rx, 0), (0, 0)], End::Join);
+            cont_targets.push(((rx, rail_end), Dir::Right));
+            cont_targets.push(((rx, rail_end), Dir::Up));
         }
         if update.is_none() {
-            for y in 1..be {
+            for y in 1..rail_end {
                 cont_targets.push(((rx, y), Dir::Right));
             }
         }

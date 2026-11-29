@@ -455,6 +455,11 @@ impl<'a> Converter<'a> {
                         n,
                         "#if/#else inside a function: only the first branch is drawn",
                     );
+                } else {
+                    self.warn(
+                        n,
+                        "#if inside a function: its code is drawn as if the condition were true",
+                    );
                 }
                 for child in named_children(n) {
                     if !skip.contains(&child) {
@@ -496,6 +501,15 @@ impl<'a> Converter<'a> {
                     self.expression(p, out);
                 }
             }
+            return;
+        }
+        // `(void)name;` only silences an "unused" warning: nothing happens.
+        if e.kind() == "cast_expression"
+            && e.child_by_field_name("type")
+                .is_some_and(|t| self.text.raw(t).trim() == "void")
+            && e.child_by_field_name("value")
+                .is_some_and(|v| v.kind() == "identifier")
+        {
             return;
         }
         if let Some(io) = self.text.io(e, None) {
