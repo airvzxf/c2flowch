@@ -7,6 +7,9 @@
 - An always-true loop whose body ends with `break`, `for (;;) { x++; break; }`,
   is drawn without a back edge, since it runs once. `for (;;) { break; }`
   adds nothing to the flowchart. Before, it showed a loop that never repeats.
+- An always-true loop without `continue` whose body never reaches its end,
+  `for (;;) { if (x) break; return 0; }`, is drawn without a back edge too.
+  Before, the back edge started below the `Return` symbol.
 
 ## 2.7.0
 

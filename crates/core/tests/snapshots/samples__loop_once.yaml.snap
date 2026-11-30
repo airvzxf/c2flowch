@@ -21,4 +21,16 @@ functions:
       cond: '1'
       body:
       - break
-  - io: Print x
+  - io: Print first_odd(x)
+- name: first_odd
+  params:
+  - x
+  body:
+  - for:
+      body:
+      - if:
+          cond: x % 2
+          then:
+          - break
+      - return: '0'
+  - return: x
