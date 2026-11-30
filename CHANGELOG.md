@@ -10,10 +10,20 @@
   `break` leaves through a line on the left. Before, `for (;;)` showed a
   decision "true" with a "False" exit that is never taken. A loop without
   a `break` has no exit.
+- `return` from `main` shows its value, as `End: f(x)`, unless it is `0`
+  or `EXIT_SUCCESS`. Before, a call in it was lost from the drawing.
+
+### Fixed
+
+- `exit(...)`, `_Exit(...)`, `quick_exit(...)` and `abort()` end the flow
+  as a terminal symbol, so the code after them is no longer drawn as
+  reached from them.
+- The body of a `do ... while` that always returns no longer draws a line
+  from the terminal symbol into the condition.
 
 ### Added
 
-- Sample `resources/c/loop_forever.c`.
+- Samples `resources/c/loop_forever.c` and `resources/c/program_exit.c`.
 
 ## 2.5.8
 
