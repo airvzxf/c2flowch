@@ -91,9 +91,10 @@ enum Commands {
         /// output]
         #[arg(short, long)]
         output: Option<PathBuf>,
-        /// Output format
-        #[arg(short, long, value_enum, default_value_t = Format::Ascii)]
-        format: Format,
+        /// Output format [default: from the extension of OUTPUT (`.svg`,
+        /// `.png`), otherwise ascii]
+        #[arg(short, long, value_enum)]
+        format: Option<Format>,
         /// Write one file per function: OUTPUT for the first one and
         /// `OUTPUT-<function>.<ext>` for the others
         #[arg(short, long)]
@@ -120,6 +121,9 @@ fn main() -> Result<()> {
             color,
         } => {
             let output = output.filter(|p| !is_stdout(p));
+            let format = format
+                .or_else(|| output.as_deref().and_then(format_of))
+                .unwrap_or(Format::Ascii);
             let color = match color {
                 Color::Always => true,
                 Color::Never => false,
@@ -131,6 +135,16 @@ fn main() -> Result<()> {
             };
             render(&input, output.as_deref(), format, split_subroutines, color)
         }
+    }
+}
+
+/// The image format an output path names by its extension.
+fn format_of(path: &Path) -> Option<Format> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "svg" => Some(Format::Svg),
+        "png" => Some(Format::Png),
+        _ => None,
     }
 }
 

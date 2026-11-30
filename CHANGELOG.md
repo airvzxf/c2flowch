@@ -21,6 +21,9 @@
 - `exit(...)`, `_Exit(...)`, `quick_exit(...)` and `abort()` end the flow
   as a terminal symbol, so the code after them is no longer drawn as
   reached from them.
+- `render -o main.svg` and `-o main.png` without `-f` write an SVG or a
+  PNG, chosen by the extension. Before, they wrote the text drawing into
+  the image file. `-f` still wins over the extension.
 - The body of a `do ... while` that always returns no longer draws a line
   from the terminal symbol into the condition.
 

@@ -128,9 +128,10 @@ c2flowch parse main.c list.c util.c       # one program in several files
 # 2. YAML -> drawing
 c2flowch render main.yaml                          # text, to the terminal
 c2flowch render main.yaml --color always | less -R # text with ANSI colors
-c2flowch render main.yaml -f svg -o main.svg
-c2flowch render main.yaml -f png -o main.png
-c2flowch render main.yaml -f svg -o main.svg -s    # one file per function
+c2flowch render main.yaml -o main.svg             # format from the extension
+c2flowch render main.yaml -o main.png
+c2flowch render main.yaml -f svg -o chart.out      # or named with -f
+c2flowch render main.yaml -o main.svg -s           # one file per function
 ```
 
 `--level` sets how much detail is drawn:
