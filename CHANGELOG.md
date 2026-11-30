@@ -24,6 +24,8 @@
 - `render -o main.svg` and `-o main.png` without `-f` write an SVG or a
   PNG, chosen by the extension. Before, they wrote the text drawing into
   the image file. `-f` still wins over the extension.
+- A GNU case range, `case 1 ... 5:`, keeps its whole label and no longer
+  warns of a syntax error. Before, only its first value was kept.
 - The parameters of an old style (K&R) definition, `int add(a, b) int a;
   int b; { ... }`, are no longer lost.
 - The body of a `do ... while` that always returns no longer draws a line
