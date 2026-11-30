@@ -1,0 +1,24 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: loop_once.c
+lang: en
+functions:
+- name: main
+  entry: true
+  body:
+  - process: x <- 0
+  - for:
+      body:
+      - if:
+          cond: x
+          then:
+          - break
+      - process: x <- x + 1
+      - break
+  - while:
+      cond: '1'
+      body:
+      - break
+  - io: Print x
