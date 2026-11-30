@@ -243,8 +243,11 @@ fn collect_functions<'t>(
                     .map(|p| {
                         named_children(p)
                             .into_iter()
-                            .filter_map(|p| p.child_by_field_name("declarator"))
-                            .filter_map(declared_name)
+                            .filter_map(|p| match p.kind() {
+                                // K&R: `int old(a, b) int a; char *b; { ... }`
+                                "identifier" => Some(p),
+                                _ => p.child_by_field_name("declarator").and_then(declared_name),
+                            })
                             .map(|n| src[n.byte_range()].to_string())
                             .collect()
                     })

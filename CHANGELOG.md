@@ -24,13 +24,15 @@
 - `render -o main.svg` and `-o main.png` without `-f` write an SVG or a
   PNG, chosen by the extension. Before, they wrote the text drawing into
   the image file. `-f` still wins over the extension.
+- The parameters of an old style (K&R) definition, `int add(a, b) int a;
+  int b; { ... }`, are no longer lost.
 - The body of a `do ... while` that always returns no longer draws a line
   from the terminal symbol into the condition.
 
 ### Added
 
-- Samples `resources/c/loop_forever.c`, `resources/c/program_exit.c` and
-  `resources/c/do_while_once.c`.
+- Samples `resources/c/loop_forever.c`, `resources/c/program_exit.c`,
+  `resources/c/do_while_once.c` and `resources/c/functions_kr.c`.
 
 ## 2.5.8
 

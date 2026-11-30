@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: functions_kr.c
+lang: en
+functions:
+- name: main
+  entry: true
+  body:
+  - io: Print add(2, 3)
+  - return: '0'
+- name: add
+  params:
+  - a
+  - b
+  body:
+  - return: a + b
