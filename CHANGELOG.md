@@ -10,6 +10,8 @@
 - An always-true loop without `continue` whose body never reaches its end,
   `for (;;) { if (x) break; return 0; }`, is drawn without a back edge too.
   Before, the back edge started below the `Return` symbol.
+- In a `switch`, a `break` inside an `if` joins the exit line of the last
+  case instead of crossing it.
 
 ## 2.7.0
 
