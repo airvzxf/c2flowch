@@ -250,7 +250,7 @@ fn dash_writes_to_standard_output() {
 }
 
 #[test]
-fn warns_about_preprocessor_conditions_in_a_function() {
+fn draws_preprocessor_conditions_in_a_function_as_decisions() {
     let dir = tempfile::tempdir().unwrap();
     let c = dir.path().join("p.c");
     fs::write(
@@ -259,10 +259,9 @@ fn warns_about_preprocessor_conditions_in_a_function() {
     )
     .unwrap();
     cmd()
-        .args(["parse", c.to_str().unwrap()])
+        .args(["parse", c.to_str().unwrap(), "-o", "-"])
         .assert()
         .success()
-        .stderr(predicate::str::contains(
-            "line 2: #if inside a function: its code is drawn as if the condition were true",
-        ));
+        .stdout(predicate::str::contains("cond: '#ifdef DEBUG'"))
+        .stderr(predicate::str::contains("#if").not());
 }

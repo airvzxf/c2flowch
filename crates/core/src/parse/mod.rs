@@ -291,12 +291,23 @@ fn is_extern(n: Node, src: &str) -> bool {
         .any(|c| c.kind() == "storage_class_specifier" && &src[c.byte_range()] == "extern")
 }
 
+/// The innermost function declarator, the one that holds the name: in
+/// `int (*pick(int w))(int)` it is `pick(int w)`, not the returned
+/// `(*...)(int)`.
 fn function_declarator(mut n: Node) -> Option<Node> {
+    let mut found = None;
     loop {
         if n.kind() == "function_declarator" {
-            return Some(n);
+            found = Some(n);
         }
-        n = n.child_by_field_name("declarator")?;
+        let next = match n.kind() {
+            "parenthesized_declarator" => named_children(n).into_iter().next(),
+            _ => n.child_by_field_name("declarator"),
+        };
+        match next {
+            Some(d) => n = d,
+            None => return found,
+        }
     }
 }
 
@@ -466,28 +477,7 @@ impl<'a> Converter<'a> {
                     }
                 }
             }
-            "preproc_if" | "preproc_ifdef" => {
-                let skip: Vec<Node> = ["name", "condition", "alternative"]
-                    .iter()
-                    .filter_map(|f| n.child_by_field_name(f))
-                    .collect();
-                if n.child_by_field_name("alternative").is_some() {
-                    self.warn(
-                        n,
-                        "#if/#else inside a function: only the first branch is drawn",
-                    );
-                } else {
-                    self.warn(
-                        n,
-                        "#if inside a function: its code is drawn as if the condition were true",
-                    );
-                }
-                for child in named_children(n) {
-                    if !skip.contains(&child) {
-                        self.stmt(child, out);
-                    }
-                }
-            }
+            "preproc_if" | "preproc_ifdef" => out.push(self.preproc(n)),
             // Type definitions and preprocessor lines do not change the flow.
             "type_definition" | "struct_specifier" | "union_specifier" | "enum_specifier" => {}
             k if k.starts_with("preproc_") => {}
@@ -499,6 +489,50 @@ impl<'a> Converter<'a> {
                 );
                 out.push(Stmt::Process(self.text.raw(n)));
             }
+        }
+    }
+
+    /// `#if`, `#ifdef` or `#elif` inside a function, drawn as a decision
+    /// whose condition keeps the directive: `#ifdef DEBUG`.
+    fn preproc(&mut self, n: Node) -> Stmt {
+        let directive: String = n
+            .child(0)
+            .map(|d| self.text.raw(d))
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect();
+        let test = match n.child_by_field_name("name") {
+            Some(name) => self.text.raw(name),
+            None => n
+                .child_by_field_name("condition")
+                .map(|c| self.text.condition(c))
+                .unwrap_or_default(),
+        };
+        let skip: Vec<Node> = ["name", "condition", "alternative"]
+            .iter()
+            .filter_map(|f| n.child_by_field_name(f))
+            .collect();
+        let mut then = Vec::new();
+        for child in named_children(n) {
+            if !skip.contains(&child) {
+                self.stmt(child, &mut then);
+            }
+        }
+        let otherwise = match n.child_by_field_name("alternative") {
+            Some(alt) if alt.kind() == "preproc_else" => {
+                let mut v = Vec::new();
+                for child in named_children(alt) {
+                    self.stmt(child, &mut v);
+                }
+                v
+            }
+            Some(alt) => vec![self.preproc(alt)],
+            None => Vec::new(),
+        };
+        Stmt::If {
+            cond: format!("{directive} {test}"),
+            then,
+            otherwise,
         }
     }
 
@@ -531,6 +565,25 @@ impl<'a> Converter<'a> {
             && e.child_by_field_name("value")
                 .is_some_and(|v| v.kind() == "identifier")
         {
+            return;
+        }
+        // `ok ? puts("yes") : puts("no");` chooses what runs, as an `if`.
+        if e.kind() == "conditional_expression"
+            && let (Some(c), Some(t), Some(f)) = (
+                e.child_by_field_name("condition"),
+                e.child_by_field_name("consequence"),
+                e.child_by_field_name("alternative"),
+            )
+        {
+            let mut then = Vec::new();
+            let mut otherwise = Vec::new();
+            self.expression(t, &mut then);
+            self.expression(f, &mut otherwise);
+            out.push(Stmt::If {
+                cond: self.text.condition(c),
+                then,
+                otherwise,
+            });
             return;
         }
         if let Some(io) = self.text.io(e, None) {
@@ -840,6 +893,48 @@ mod tests {
         assert_eq!(
             one("r = (*fp)(3, 4);"),
             Stmt::Process("r <- fp(3, 4)".into())
+        );
+    }
+
+    #[test]
+    fn function_returning_a_function_pointer_keeps_its_parameters() {
+        let p = parse(
+            "int sq(int v) { return v * v; }\nint (*pick(int w))(int) { return sq; }",
+            &ParseOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(p.program.functions[1].name, "pick");
+        assert_eq!(p.program.functions[1].params, ["w"]);
+    }
+
+    #[test]
+    fn conditional_expression_statement_is_a_decision() {
+        assert_eq!(
+            one("ok ? puts(\"yes\") : x++;"),
+            Stmt::If {
+                cond: "ok".into(),
+                then: vec![Stmt::Io("Print \"yes\"".into())],
+                otherwise: vec![Stmt::Process("x <- x + 1".into())],
+            }
+        );
+    }
+
+    #[test]
+    fn preprocessor_conditions_are_decisions() {
+        let body = labels(
+            "int main() {\n#ifndef DEBUG\n  a();\n#elif LEVEL == 2\n  b();\n#else\n  c();\n#endif\n}\n",
+        );
+        assert_eq!(
+            body,
+            [Stmt::If {
+                cond: "#ifndef DEBUG".into(),
+                then: vec![Stmt::Process("a()".into())],
+                otherwise: vec![Stmt::If {
+                    cond: "#elif LEVEL = 2".into(),
+                    then: vec![Stmt::Process("b()".into())],
+                    otherwise: vec![Stmt::Process("c()".into())],
+                }],
+            }]
         );
     }
 

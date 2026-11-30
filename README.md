@@ -146,8 +146,8 @@ c2flowch render main.yaml -o main.svg -s           # one file per function
 
 `--lang` sets the language of the labels: `en` (default) or `es`.
 
-`parse` reports what it cannot draw faithfully (syntax errors, `#if/#else`
-inside a function) on standard error. `render` reports a `goto` without its
+`parse` reports what it cannot draw faithfully (syntax errors, statements
+it does not know) on standard error. `render` reports a `goto` without its
 label, or a `break`/`continue` outside of a loop.
 
 ### What the labels look like
@@ -162,6 +162,8 @@ label, or a `break`/`continue` outside of a loop.
 | `p->next = *q;`                | `p.next <- q`             |
 | `printf("x = %d\n", x);`       | `Print "x = ", x`        |
 | `scanf("%d", &n);`             | `Read n`                 |
+| `ok ? f() : g();`              | decision `ok`, `f()` / `g()` |
+| `#ifdef DEBUG` in a function   | decision `#ifdef DEBUG`  |
 
 Calls to functions defined in the same file are drawn as predefined
 processes, and each of those functions gets its own flowchart: first

@@ -219,14 +219,22 @@ fn is_break_or_continue(k: &JumpKind) -> bool {
 /// Whether `body` has a `break` or `continue` that leaves `body` itself,
 /// that is, one not caught by an inner loop (or, for `break`, an inner
 /// `switch`).
-/// A call that ends the program: `exit(1)`, `abort()`.
+/// A call that ends the program, `exit(1)` or `abort()`, or that never
+/// returns to the next statement, `longjmp(env, 1)`.
 fn ends_program(text: &str) -> bool {
     let t = text.trim();
     !t.contains('\n')
         && t.ends_with(')')
-        && ["exit(", "_Exit(", "quick_exit(", "abort("]
-            .iter()
-            .any(|f| t.starts_with(f))
+        && [
+            "exit(",
+            "_Exit(",
+            "quick_exit(",
+            "abort(",
+            "longjmp(",
+            "siglongjmp(",
+        ]
+        .iter()
+        .any(|f| t.starts_with(f))
 }
 
 /// A loop condition that never fails.
@@ -275,7 +283,11 @@ impl Layout {
         let ctx = Ctx { break_left: true };
         let body = self.seq(&f.body, ctx);
         let falls_out = body.exit.is_some();
-        let mut blocks = vec![Block::shape(ShapeKind::Terminator, &start), body];
+        let mut blocks = vec![Block::shape(ShapeKind::Terminator, &start)];
+        // An empty body would add an empty line cell between Start and End.
+        if !f.body.is_empty() {
+            blocks.push(body);
+        }
         if falls_out {
             blocks.push(self.terminator(if f.entry { w.end } else { w.ret }));
         }
@@ -314,7 +326,7 @@ impl Layout {
     fn stmt(&self, s: &Stmt, ctx: Ctx) -> Block {
         let w = self.words;
         match s {
-            // `exit(1)` and `abort()` end the program, as a `return` from `main`.
+            // `exit(1)`, `abort()` and `longjmp()` do not reach the next statement.
             Stmt::Process(t) | Stmt::Call(t) if ends_program(t) => self.terminator(t),
             Stmt::Process(t) => Block::shape(ShapeKind::Process, t),
             Stmt::Io(t) => Block::shape(ShapeKind::Io, t),

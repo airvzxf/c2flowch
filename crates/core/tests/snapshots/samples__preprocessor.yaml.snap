@@ -8,7 +8,10 @@ functions:
 - name: main
   entry: true
   body:
-  - io: Print "debug"
+  - if:
+      cond: '#ifdef DEBUG'
+      then:
+      - io: Print "debug"
   - for:
       body:
       - break

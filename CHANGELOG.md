@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `#if`, `#ifdef`, `#ifndef` and `#elif` inside a function are drawn as
+  decisions that keep the directive, such as `#ifdef DEBUG`, with the
+  `#elif` and `#else` code in the False branch. Before, only the first
+  branch was drawn, with a warning.
+- A conditional expression used as a statement, `ok ? puts("yes") :
+  puts("no");`, is drawn as a decision with one branch for each side.
+- `longjmp(env, 1)` and `siglongjmp(env, 1)` end the flow like `exit(1)`:
+  nothing follows them.
+
+### Fixed
+
+- A function that returns a function pointer, `int (*pick(int w))(int)`,
+  keeps its parameters: `Start: pick(w)`, not `Start: pick()`.
+- An empty function, `void f(void) {}`, has one line between its Start and
+  Return, not three.
+
 ## 2.6.0
 
 ### Changed
