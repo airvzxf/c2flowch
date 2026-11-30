@@ -33,6 +33,9 @@ impl Route {
 
 const BEND: u32 = 4;
 const CROSS: u32 = 25;
+/// Extra cost of a cell next to a line that runs the same way, so two
+/// parallel lines keep a blank column (or row) between them.
+const ALONG: u32 = 3;
 const MARGIN: i32 = 8;
 
 struct Grid {
@@ -157,6 +160,18 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
             .unwrap_or(0)
     };
     let straight = |m: u8| m == UP | DOWN || m == LEFT | RIGHT;
+    // Whether a line moving in direction `d` through `p` runs right next to
+    // a line parallel to it.
+    let along = |p: Pt, d: Dir| -> bool {
+        let (axis, sides) = if d.vertical() {
+            (UP | DOWN, [(p.0 - 1, p.1), (p.0 + 1, p.1)])
+        } else {
+            (LEFT | RIGHT, [(p.0, p.1 - 1), (p.0, p.1 + 1)])
+        };
+        sides
+            .iter()
+            .any(|&q| g.idx(q).is_some_and(|i| g.mask[i] & axis == axis))
+    };
     // A cell the line may enter while moving in direction `d`, and whether
     // entering it is a crossing.
     let enter = |p: Pt, d: Dir| -> Option<(usize, bool)> {
@@ -212,7 +227,11 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
             let Some((ni, cross)) = enter(step(p, nd), nd) else {
                 continue;
             };
-            let nc = c + 1 + if nd != d { BEND } else { 0 } + if cross { CROSS } else { 0 };
+            let nc = c
+                + 1
+                + if nd != d { BEND } else { 0 }
+                + if cross { CROSS } else { 0 }
+                + if along(step(p, nd), nd) { ALONG } else { 0 };
             let ns = state(ni, nd);
             if nc < cost[ns] {
                 cost[ns] = nc;

@@ -12,6 +12,8 @@
   Before, the back edge started below the `Return` symbol.
 - In a `switch`, a `break` inside an `if` joins the exit line of the last
   case instead of crossing it.
+- Two `goto`, `break` or `continue` lines that run side by side keep a
+  blank column between them. Before, they could touch (`||`).
 
 ## 2.7.0
 

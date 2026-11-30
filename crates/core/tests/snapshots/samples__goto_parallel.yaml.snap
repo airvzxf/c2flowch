@@ -1,0 +1,20 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: goto_parallel.c
+lang: en
+functions:
+- name: k
+  params:
+  - x
+  body:
+  - label: again
+  - if:
+      cond: x > 10
+      then:
+      - goto: out
+  - process: x <- x * 2
+  - goto: again
+  - label: out
+  - return: x
