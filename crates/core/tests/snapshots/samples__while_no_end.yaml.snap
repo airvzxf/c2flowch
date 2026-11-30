@@ -1,0 +1,21 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: while_no_end.c
+lang: en
+functions:
+- name: g
+  params:
+  - a
+  - b
+  body:
+  - while:
+      cond: a--
+      body:
+      - if:
+          cond: b
+          then:
+          - continue
+          else:
+          - break

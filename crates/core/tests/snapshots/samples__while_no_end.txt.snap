@@ -1,0 +1,28 @@
+---
+source: crates/core/tests/samples.rs
+expression: render_ascii(&p)
+---
+(  Start: g(a, b)  )
+          |
+          +<----------------------------+
+          |                             |
+          v                             |
+         /\                             |
+       /    \                           |
+     /        \  True                   |
+    <   a--    >----------+             |
+     \        /           |             |
+       \    /             v             |
+         \/              /\             |
+   False  |            /    \           |
+          |          /        \  True   |
+          |         <    b     >-----+  |
+          |          \        /      |  |
+          |            \    /        |  |
+          |              \/          +->+
+          |        False  |
+          +<--------------+
+          |
+          |
+          v
+    (  Return  )

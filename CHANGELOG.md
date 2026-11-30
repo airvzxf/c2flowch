@@ -14,6 +14,9 @@
   case instead of crossing it.
 - Two `goto`, `break` or `continue` lines that run side by side keep a
   blank column between them. Before, they could touch (`||`).
+- A `while` or `for` loop whose body never reaches its end,
+  `while (a--) if (b) continue; else break;`, has no empty rows below the
+  body. Before, its exit line was up to four rows too long.
 
 ## 2.7.0
 
