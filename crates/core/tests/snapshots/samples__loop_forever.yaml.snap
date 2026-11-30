@@ -1,0 +1,35 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: loop_forever.c
+lang: en
+functions:
+- name: main
+  entry: true
+  body:
+  - process: i <- 0
+  - for:
+      update: i <- i + 1
+      body:
+      - if:
+          cond: i % 2
+          then:
+          - continue
+      - if:
+          cond: i > 6
+          then:
+          - break
+      - io: Print i
+  - do_while:
+      body:
+      - process: i <- i - 1
+      - if:
+          cond: i < 0
+          then:
+          - break
+      cond: '1'
+  - while:
+      cond: 'true'
+      body:
+      - io: Print "forever"

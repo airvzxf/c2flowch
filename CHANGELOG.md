@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A loop whose condition is always true (`for (;;)`, `while (1)`,
+  `while (true)`, `do ... while (1)`) is drawn without a decision symbol:
+  the body runs straight down, the back edge goes up on the right and each
+  `break` leaves through a line on the left. Before, `for (;;)` showed a
+  decision "true" with a "False" exit that is never taken. A loop without
+  a `break` has no exit.
+
+### Added
+
+- Sample `resources/c/loop_forever.c`.
+
 ## 2.5.8
 
 ### Fixed
