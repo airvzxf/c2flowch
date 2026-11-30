@@ -524,12 +524,19 @@ impl Layout {
         }
     }
 
-    /// An always-true loop whose body ends with `break` and has no `continue`
-    /// runs once (`for (;;) { ...; break; }`): it is drawn like
-    /// `do { ... } while (0)`, without the back edge.
+    /// An always-true loop without `continue` whose body ends with `break`,
+    /// or never reaches its end (`return`, `exit()`), runs once
+    /// (`for (;;) { ...; break; }`): it is drawn like `do { ... } while (0)`,
+    /// without the back edge.
     fn forever_or_once(&self, body: &[Stmt], update: Option<&str>, ctx: Ctx) -> Block {
+        if leaves_with(body, false) {
+            return self.forever_block(body, update);
+        }
         match body.split_last() {
-            Some((Stmt::Break, rest)) if !leaves_with(rest, false) => self.once_block(rest, ctx),
+            Some((Stmt::Break, rest)) => self.once_block(rest, ctx),
+            _ if self.seq(body, Ctx { break_left: true }).exit.is_none() => {
+                self.once_block(body, ctx)
+            }
             _ => self.forever_block(body, update),
         }
     }
