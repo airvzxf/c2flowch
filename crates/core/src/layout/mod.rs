@@ -247,6 +247,24 @@ fn never(cond: &str) -> bool {
     matches!(cond.trim(), "0" | "false" | "FALSE")
 }
 
+/// A loop that runs once and does nothing: `for (;;) { break; }`,
+/// `do { } while (0)`. It adds no symbol and no line.
+fn draws_nothing(s: &Stmt) -> bool {
+    match s {
+        Stmt::While { cond, body } => forever(cond) && body == &[Stmt::Break],
+        Stmt::For {
+            init: None,
+            cond,
+            body,
+            ..
+        } => cond.as_deref().is_none_or(forever) && body == &[Stmt::Break],
+        Stmt::DoWhile { body, cond } => {
+            (forever(cond) && body == &[Stmt::Break]) || (never(cond) && body.is_empty())
+        }
+        _ => false,
+    }
+}
+
 fn leaves_with(body: &[Stmt], brk: bool) -> bool {
     body.iter().any(|s| match s {
         Stmt::Break => brk,
@@ -285,7 +303,7 @@ impl Layout {
         let falls_out = body.exit.is_some();
         let mut blocks = vec![Block::shape(ShapeKind::Terminator, &start)];
         // An empty body would add an empty line cell between Start and End.
-        if !f.body.is_empty() {
+        if !f.body.iter().all(draws_nothing) {
             blocks.push(body);
         }
         if falls_out {
@@ -320,7 +338,13 @@ impl Layout {
     }
 
     fn seq(&self, stmts: &[Stmt], ctx: Ctx) -> Block {
-        stack(stmts.iter().map(|s| self.stmt(s, ctx)).collect())
+        stack(
+            stmts
+                .iter()
+                .filter(|s| !draws_nothing(s))
+                .map(|s| self.stmt(s, ctx))
+                .collect(),
+        )
     }
 
     fn stmt(&self, s: &Stmt, ctx: Ctx) -> Block {
@@ -337,7 +361,7 @@ impl Layout {
                 then,
                 otherwise,
             } => self.if_block(cond, then, otherwise, ctx),
-            Stmt::While { cond, body } if forever(cond) => self.forever_block(body, None),
+            Stmt::While { cond, body } if forever(cond) => self.forever_or_once(body, None, ctx),
             Stmt::While { cond, body } => self.loop_block(cond, body, None),
             Stmt::For {
                 init,
@@ -347,14 +371,14 @@ impl Layout {
             } => {
                 let lp = match cond.as_deref() {
                     Some(c) if !forever(c) => self.loop_block(c, body, update.as_deref()),
-                    _ => self.forever_block(body, update.as_deref()),
+                    _ => self.forever_or_once(body, update.as_deref(), ctx),
                 };
                 match init {
                     Some(i) => stack(vec![Block::shape(ShapeKind::Process, i), lp]),
                     None => lp,
                 }
             }
-            Stmt::DoWhile { body, cond } if forever(cond) => self.forever_block(body, None),
+            Stmt::DoWhile { body, cond } if forever(cond) => self.forever_or_once(body, None, ctx),
             Stmt::DoWhile { body, cond } if never(cond) => self.once_block(body, ctx),
             Stmt::DoWhile { body, cond } => self.do_block(body, cond),
             Stmt::Switch { expr, cases } => self.switch_block(expr, cases),
@@ -497,6 +521,16 @@ impl Layout {
                 )
             }
             None => (b, Vec::new()),
+        }
+    }
+
+    /// An always-true loop whose body ends with `break` and has no `continue`
+    /// runs once (`for (;;) { ...; break; }`): it is drawn like
+    /// `do { ... } while (0)`, without the back edge.
+    fn forever_or_once(&self, body: &[Stmt], update: Option<&str>, ctx: Ctx) -> Block {
+        match body.split_last() {
+            Some((Stmt::Break, rest)) if !leaves_with(rest, false) => self.once_block(rest, ctx),
+            _ => self.forever_block(body, update),
         }
     }
 

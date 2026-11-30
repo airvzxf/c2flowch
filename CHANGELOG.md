@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An always-true loop whose body ends with `break`, `for (;;) { x++; break; }`,
+  is drawn without a back edge, since it runs once. `for (;;) { break; }`
+  adds nothing to the flowchart. Before, it showed a loop that never repeats.
+
 ## 2.7.0
 
 ### Changed
