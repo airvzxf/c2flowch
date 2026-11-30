@@ -714,7 +714,7 @@ mod tests {
             vec![
                 Stmt::Process("a <- 1".into()),
                 Stmt::Prep("int b".into()),
-                Stmt::Process("p <- a".into()),
+                Stmt::Process("p <- &a".into()),
             ]
         );
         assert_eq!(
@@ -826,6 +826,13 @@ mod tests {
         assert_eq!(cases[0].values, ["1", "2"]);
         assert_eq!(cases[0].body.last(), Some(&Stmt::Break));
         assert!(cases[1].default);
+    }
+
+    #[test]
+    fn address_of_is_kept_except_in_scanf() {
+        assert_eq!(one("p = (char *)&d;"), Stmt::Process("p <- &d".into()));
+        assert_eq!(one("x = *p;"), Stmt::Process("x <- p".into()));
+        assert_eq!(one(r#"scanf("%d", &n);"#), Stmt::Io("Read n".into()));
     }
 
     #[test]

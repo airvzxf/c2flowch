@@ -2,8 +2,8 @@
 //! Turns C expressions (syntax tree nodes) into flowchart labels.
 //!
 //! The labels read as pseudocode: `=` becomes `<-`, `==` becomes `=`,
-//! `!=` becomes `!=`, pointer syntax (`*p`, `&x`, `p->f`) is dropped, casts
-//! are removed and `printf`/`scanf` become "Print ..."/"Read ...".
+//! `!=` becomes `!=`, pointer syntax (`*p`, `p->f`) is dropped but `&x`
+//! is kept, casts are removed and `printf`/`scanf` become "Print ..."/"Read ...".
 
 use crate::i18n::Words;
 use tree_sitter::Node;
@@ -178,10 +178,13 @@ impl Text<'_> {
                 }
                 format!("{op}{}", self.expr(arg))
             }
-            // `*p` and `&x` read as plain `p` and `x` in a flowchart.
-            "pointer_expression" => n
-                .child_by_field_name("argument")
-                .map_or_else(|| self.raw(n), |a| self.expr(a)),
+            // `*p` reads as plain `p` in a flowchart; `&x` keeps its `&`,
+            // since taking an address is not reading the value.
+            "pointer_expression" => match n.child_by_field_name("argument") {
+                Some(a) if self.address_of(n) => format!("&{}", self.expr(a)),
+                Some(a) => self.expr(a),
+                None => self.raw(n),
+            },
             "field_expression" => {
                 let (Some(a), Some(f)) = (
                     n.child_by_field_name("argument"),
@@ -238,6 +241,21 @@ impl Text<'_> {
                 format!("{{{}}}", items.join(", "))
             }
             _ => self.raw(n),
+        }
+    }
+
+    /// Whether `n` is `&x`.
+    fn address_of(&self, n: Node) -> bool {
+        n.kind() == "pointer_expression"
+            && n.child_by_field_name("operator")
+                .is_some_and(|o| &self.src[o.byte_range()] == "&")
+    }
+
+    /// A variable that `scanf` fills: `&n` reads as `n`.
+    fn target(&self, n: Node) -> String {
+        match n.child_by_field_name("argument") {
+            Some(a) if self.address_of(n) => self.expr(a),
+            _ => self.expr(n),
         }
     }
 
@@ -314,7 +332,7 @@ impl Text<'_> {
         if INPUT.contains(&name) {
             let vars: Vec<String> = match (name, &args[..]) {
                 ("scanf", [_, rest @ ..]) | ("fscanf", [_, _, rest @ ..]) => {
-                    rest.iter().map(|a| self.expr(*a)).collect()
+                    rest.iter().map(|a| self.target(*a)).collect()
                 }
                 ("gets" | "fgets", [buf, ..]) => vec![self.expr(*buf)],
                 _ => target.map(str::to_string).into_iter().collect(),

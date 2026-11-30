@@ -12,6 +12,9 @@
   a `break` has no exit.
 - `return` from `main` shows its value, as `End: f(x)`, unless it is `0`
   or `EXIT_SUCCESS`. Before, a call in it was lost from the drawing.
+- Taking an address keeps its `&`: `p = &d` reads `p <- &d` and
+  `swap(&a, &b)` reads as written. A variable that `scanf` fills still
+  reads without it (`Read n`); `*p` and casts are still dropped.
 - `do { ... } while (0)` is drawn as the body run once, without a
   decision symbol; a `break` or `continue` in it leaves through a line on
   the left.
