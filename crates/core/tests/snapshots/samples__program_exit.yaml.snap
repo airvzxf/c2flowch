@@ -1,0 +1,37 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: program_exit.c
+lang: en
+functions:
+- name: main
+  params:
+  - argc
+  - argv
+  entry: true
+  body:
+  - call: check(argc)
+  - return: first(argc)
+- name: check
+  params:
+  - c
+  body:
+  - if:
+      cond: c < 0
+      then:
+      - process: exit(1)
+  - if:
+      cond: c = 0
+      then:
+      - io: Print "zero"
+      - process: abort()
+  - io: Print c
+- name: first
+  params:
+  - a
+  body:
+  - do_while:
+      body:
+      - return: a
+      cond: a

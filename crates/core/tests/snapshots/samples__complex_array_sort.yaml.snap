@@ -47,7 +47,7 @@ functions:
           - if:
               cond: arr[j] > arr[j + 1]
               then:
-              - call: swap(arr[j], arr[j + 1])
+              - call: swap(&arr[j], &arr[j + 1])
 - name: swap
   params:
   - a

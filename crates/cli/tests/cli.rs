@@ -72,6 +72,38 @@ fn parse_then_render_every_format() {
 }
 
 #[test]
+fn output_extension_picks_the_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("prog.c");
+    fs::write(&c, CODE).unwrap();
+    cmd()
+        .args(["parse", c.to_str().unwrap()])
+        .assert()
+        .success();
+    let yaml = dir.path().join("prog.yaml");
+
+    let out = |name: &str, extra: &[&str]| {
+        let path = dir.path().join(name);
+        cmd()
+            .args([
+                "render",
+                yaml.to_str().unwrap(),
+                "-o",
+                path.to_str().unwrap(),
+            ])
+            .args(extra)
+            .assert()
+            .success();
+        fs::read(&path).unwrap()
+    };
+    assert!(out("a.svg", &[]).starts_with(b"<svg"));
+    assert_eq!(&out("a.PNG", &[])[..4], b"\x89PNG");
+    // `-f` wins over the extension; another extension is text.
+    assert!(!out("b.svg", &["-f", "ascii"]).starts_with(b"<svg"));
+    assert!(!out("a.txt", &[]).starts_with(b"<svg"));
+}
+
+#[test]
 fn color_follows_the_flag() {
     let dir = tempfile::tempdir().unwrap();
     let c = dir.path().join("prog.c");

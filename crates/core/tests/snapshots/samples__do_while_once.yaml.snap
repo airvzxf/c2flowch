@@ -1,0 +1,30 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: do_while_once.c
+lang: en
+functions:
+- name: main
+  entry: true
+  body:
+  - process: n <- 3
+  - do_while:
+      body:
+      - io: Print "plain block"
+      - process: n <- n + 1
+      cond: '0'
+  - do_while:
+      body:
+      - if:
+          cond: n > 5
+          then:
+          - break
+      - process: n <- n * 2
+      - if:
+          cond: n > 7
+          then:
+          - continue
+      - io: Print "n = ", n
+      cond: '0'
+  - return: '0'

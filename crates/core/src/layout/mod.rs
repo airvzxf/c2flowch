@@ -212,9 +212,33 @@ fn is_continue(k: &JumpKind) -> bool {
     matches!(k, JumpKind::Continue)
 }
 
+fn is_break_or_continue(k: &JumpKind) -> bool {
+    matches!(k, JumpKind::Break | JumpKind::Continue)
+}
+
 /// Whether `body` has a `break` or `continue` that leaves `body` itself,
 /// that is, one not caught by an inner loop (or, for `break`, an inner
 /// `switch`).
+/// A call that ends the program: `exit(1)`, `abort()`.
+fn ends_program(text: &str) -> bool {
+    let t = text.trim();
+    !t.contains('\n')
+        && t.ends_with(')')
+        && ["exit(", "_Exit(", "quick_exit(", "abort("]
+            .iter()
+            .any(|f| t.starts_with(f))
+}
+
+/// A loop condition that never fails.
+fn forever(cond: &str) -> bool {
+    matches!(cond.trim(), "1" | "true" | "TRUE")
+}
+
+/// A loop condition that always fails: `do { ... } while (0)` runs once.
+fn never(cond: &str) -> bool {
+    matches!(cond.trim(), "0" | "false" | "FALSE")
+}
+
 fn leaves_with(body: &[Stmt], brk: bool) -> bool {
     body.iter().any(|s| match s {
         Stmt::Break => brk,
@@ -290,6 +314,8 @@ impl Layout {
     fn stmt(&self, s: &Stmt, ctx: Ctx) -> Block {
         let w = self.words;
         match s {
+            // `exit(1)` and `abort()` end the program, as a `return` from `main`.
+            Stmt::Process(t) | Stmt::Call(t) if ends_program(t) => self.terminator(t),
             Stmt::Process(t) => Block::shape(ShapeKind::Process, t),
             Stmt::Io(t) => Block::shape(ShapeKind::Io, t),
             Stmt::Call(t) => Block::shape(ShapeKind::Call, t),
@@ -299,6 +325,7 @@ impl Layout {
                 then,
                 otherwise,
             } => self.if_block(cond, then, otherwise, ctx),
+            Stmt::While { cond, body } if forever(cond) => self.forever_block(body, None),
             Stmt::While { cond, body } => self.loop_block(cond, body, None),
             Stmt::For {
                 init,
@@ -306,13 +333,17 @@ impl Layout {
                 update,
                 body,
             } => {
-                let cond = cond.as_deref().unwrap_or(w.always);
-                let lp = self.loop_block(cond, body, update.as_deref());
+                let lp = match cond.as_deref() {
+                    Some(c) if !forever(c) => self.loop_block(c, body, update.as_deref()),
+                    _ => self.forever_block(body, update.as_deref()),
+                };
                 match init {
                     Some(i) => stack(vec![Block::shape(ShapeKind::Process, i), lp]),
                     None => lp,
                 }
             }
+            Stmt::DoWhile { body, cond } if forever(cond) => self.forever_block(body, None),
+            Stmt::DoWhile { body, cond } if never(cond) => self.once_block(body, ctx),
             Stmt::DoWhile { body, cond } => self.do_block(body, cond),
             Stmt::Switch { expr, cases } => self.switch_block(expr, cases),
             Stmt::Break => jump(JumpKind::Break),
@@ -321,6 +352,11 @@ impl Layout {
             Stmt::Return(v) => {
                 // Returning from the entry point ends the program.
                 let text = match v {
+                    // `return 0;` is the usual end; any other value, such as
+                    // a call, is shown.
+                    Some(v) if self.entry && !matches!(v.trim(), "" | "0" | "EXIT_SUCCESS") => {
+                        format!("{}: {v}", w.end)
+                    }
                     _ if self.entry => w.end.to_string(),
                     Some(v) if !v.is_empty() => format!("{}: {v}", w.ret),
                     _ => w.ret.to_string(),
@@ -411,23 +447,17 @@ impl Layout {
 
     /// `while` and `for`: join, condition, body (and update) on the right,
     /// back edge on the far right, "False" straight down.
-    fn loop_block(&self, cond: &str, body: &[Stmt], update: Option<&str>) -> Block {
-        let (yes, no) = (self.words.yes, self.words.no);
-        let ctx = Ctx { break_left: true };
-        let mut out = Block {
-            entry_line: true,
-            ..Block::default()
-        };
-        let d0 = 3;
-        let d = self.decision(cond, d0);
-        let (d_left, d_right) = (d.x, d.right());
-        out.span(d_left, d_right);
-        out.path(vec![(0, 0), (0, d0 - 1)], End::Shape);
-        out.shapes.push(d);
-
+    /// The body of a loop, followed by the update of a `for`, and the points
+    /// where a `continue` joins above that update.
+    fn loop_column(
+        &self,
+        body: &[Stmt],
+        update: Option<&str>,
+        ctx: Ctx,
+    ) -> (Block, Vec<(Pt, Dir)>) {
         let b = self.seq(body, ctx);
         // `continue` joins just above the update; without one, the back edge.
-        let (col, mut cont_targets) = match update {
+        match update {
             Some(u) => {
                 let ub = Block::shape(ShapeKind::Process, u);
                 let mut c = Block {
@@ -455,7 +485,97 @@ impl Layout {
                 )
             }
             None => (b, Vec::new()),
+        }
+    }
+
+    /// A loop whose condition is always true (`for (;;)`, `while (1)`): no
+    /// decision symbol. The body runs straight down, the back edge goes up on
+    /// the right, and a `break` leaves through a rail on the left. Without a
+    /// `break` the loop has no exit.
+    fn forever_block(&self, body: &[Stmt], update: Option<&str>) -> Block {
+        let ctx = Ctx { break_left: true };
+        let mut out = Block {
+            entry_line: true,
+            ..Block::default()
         };
+        let (col, mut cont_targets) = self.loop_column(body, update, ctx);
+        let b_top = 3;
+        out.paths.push(connector(0, 0, b_top, col.entry_line));
+        for t in &mut cont_targets {
+            t.0.1 += b_top;
+        }
+        let col_exit = col.exit.map(|v| v + b_top);
+        let be = b_top + col.height + 1;
+        let (col_left, col_right) = (col.left, col.right);
+        out.place(col, 0, b_top);
+        let rx = col_right + 3;
+
+        let mut rail_end = be;
+        if let Some(e) = col_exit {
+            out.path(vec![(0, e), (0, be), (rx, be), (rx, 0), (0, 0)], End::Join);
+        } else {
+            // As in `loop_block`: the rail starts at the lowest `continue`.
+            rail_end = out
+                .jumps
+                .iter()
+                .filter(|j| is_continue(&j.kind))
+                .map(|j| j.at.1)
+                .max()
+                .map_or(be, |y| y.clamp(1, be));
+            out.path(vec![(rx, rail_end), (rx, 0), (0, 0)], End::Join);
+            cont_targets.push(((rx, rail_end), Dir::Right));
+            cont_targets.push(((rx, rail_end), Dir::Up));
+        }
+        if update.is_none() {
+            for y in 1..rail_end {
+                cont_targets.push(((rx, y), Dir::Right));
+            }
+        }
+        out.resolve(is_continue, &cont_targets);
+
+        let first_break = out
+            .jumps
+            .iter()
+            .filter(|j| is_break(&j.kind))
+            .map(|j| j.at.1)
+            .min();
+        match first_break {
+            Some(top) => {
+                let lx = col_left - 3;
+                let xe = be + 1;
+                let top = top.clamp(b_top, xe - 1);
+                out.path(vec![(lx, top), (lx, xe), (0, xe)], End::Plain);
+                let mut targets = vec![((lx, top), Dir::Left), ((lx, top), Dir::Down)];
+                for y in top + 1..xe {
+                    targets.push(((lx, y), Dir::Left));
+                }
+                out.resolve(is_break, &targets);
+                out.height = xe + 1;
+                out.exit = Some(xe);
+            }
+            None => {
+                out.height = be + 1;
+                out.exit = None;
+            }
+        }
+        out
+    }
+
+    fn loop_block(&self, cond: &str, body: &[Stmt], update: Option<&str>) -> Block {
+        let (yes, no) = (self.words.yes, self.words.no);
+        let ctx = Ctx { break_left: true };
+        let mut out = Block {
+            entry_line: true,
+            ..Block::default()
+        };
+        let d0 = 3;
+        let d = self.decision(cond, d0);
+        let (d_left, d_right) = (d.x, d.right());
+        out.span(d_left, d_right);
+        out.path(vec![(0, 0), (0, d0 - 1)], End::Shape);
+        out.shapes.push(d);
+
+        let (col, mut cont_targets) = self.loop_column(body, update, ctx);
 
         let b_top = d0 + MID + 3;
         let bx = d_right + HGAP - col.left;
@@ -520,6 +640,50 @@ impl Layout {
         out
     }
 
+    /// `do { ... } while (0)`: the body runs once, with no decision symbol.
+    /// Both `break` and `continue` leave it (`continue` jumps to the
+    /// condition, which fails), through a rail on the left.
+    fn once_block(&self, body: &[Stmt], ctx: Ctx) -> Block {
+        if !leaves_with(body, true) && !leaves_with(body, false) {
+            return self.seq(body, ctx);
+        }
+        let mut out = Block {
+            entry_line: true,
+            ..Block::default()
+        };
+        let b = self.seq(body, Ctx { break_left: true });
+        let b_top = 2;
+        out.paths.push(connector(0, 0, b_top, b.entry_line));
+        let (b_exit, b_h, b_left) = (b.exit.map(|v| v + b_top), b.height, b.left);
+        out.place(b, 0, b_top);
+        let xe = b_top + b_h + 1;
+        if let Some(e) = b_exit {
+            out.path(vec![(0, e), (0, xe)], End::Plain);
+        }
+        let top = out
+            .jumps
+            .iter()
+            .filter(|j| is_break_or_continue(&j.kind))
+            .map(|j| j.at.1)
+            .min()
+            .map_or(b_top, |y| y.clamp(b_top, xe - 1));
+        let lx = b_left - 3;
+        let end = if b_exit.is_some() {
+            End::Join
+        } else {
+            End::Plain
+        };
+        out.path(vec![(lx, top), (lx, xe), (0, xe)], end);
+        let mut targets = vec![((lx, top), Dir::Left), ((lx, top), Dir::Down)];
+        for y in top + 1..xe {
+            targets.push(((lx, y), Dir::Left));
+        }
+        out.resolve(is_break_or_continue, &targets);
+        out.height = xe + 1;
+        out.exit = Some(xe);
+        out
+    }
+
     /// `do ... while`: join, body, condition, "True" back up on the right.
     fn do_block(&self, body: &[Stmt], cond: &str) -> Block {
         let (yes, no) = (self.words.yes, self.words.no);
@@ -539,7 +703,12 @@ impl Layout {
         if let Some(e) = b_exit {
             out.path(vec![(0, e), (0, j)], End::Plain);
         }
-        out.path(vec![(0, j), (0, d0 - 1)], End::Shape);
+        // A body that always leaves (`return`, `break`) without a `continue`
+        // never reaches the condition.
+        let reached = b_exit.is_some() || out.jumps.iter().any(|j| is_continue(&j.kind));
+        if reached {
+            out.path(vec![(0, j), (0, d0 - 1)], End::Shape);
+        }
         let d = self.decision(cond, d0);
         let d_right = d.right();
         out.span(d.x, d_right);

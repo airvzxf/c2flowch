@@ -1,0 +1,19 @@
+---
+source: crates/core/tests/samples.rs
+expression: render_ascii(&p)
+---
+       (  Start  )
+            |
+            v
+  *---------------------*
+ /   Print add(2, 3)   /
+*-----------+---------*
+            |
+            v
+        (  End  )
+
+
+(  Start: add(a, b)  )
+           |
+           v
+  (  Return: a + b  )

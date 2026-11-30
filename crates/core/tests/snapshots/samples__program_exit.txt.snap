@@ -1,0 +1,72 @@
+---
+source: crates/core/tests/samples.rs
+expression: render_ascii(&p)
+---
+      (  Start  )
+           |
+           v
++-+-----------------+-+
+| |   check(argc)   | |
++-+--------+--------+-+
+           |
+           v
+(  End: first(argc)  )
+
+
+(  Start: check(c)  )
+          |
+          v
+         /\
+       /    \
+     /        \  True
+    <  c < 0   >-----------+
+     \        /            |
+       \    /              v
+         \/          (  exit(1)  )
+   False  |
+          |
+          |
+          v
+         /\
+       /    \
+     /        \  True
+    <  c = 0   >----------------+
+     \        /                 |
+       \    /                   v
+         \/            *-------------------*
+   False  |           /   Print "zero"    /
+          |          *----------+--------*
+          |                     |
+          |                     v
+          |               (  abort()  )
+          |
+          v
+    *-------------*
+   /   Print c   /
+  *-------+-----*
+          |
+          v
+    (  Return  )
+
+
+(  Start: first(a)  )
+          |
+          +<----------+
+          |           |
+          v           |
+   (  Return: a  )    |
+                      |
+                      |
+         /\           |
+       /    \         |
+     /        \  True |
+    <    a     >------+
+     \        /
+       \    /
+         \/
+   False  |
+          |
+          |
+          |
+          v
+    (  Return  )

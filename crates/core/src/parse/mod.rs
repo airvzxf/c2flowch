@@ -119,7 +119,7 @@ pub fn parse_files(sources: &[Source], opts: &ParseOptions) -> Result<Parsed> {
     let mut global_decls = Vec::new();
     for (file, (s, tree)) in sources.iter().zip(&trees).enumerate() {
         let root = tree.root_node();
-        syntax_errors(root, s.name, &mut warnings);
+        syntax_errors(root, s.code, s.name, &mut warnings);
         let mut found = Vec::new();
         let mut decls = Vec::new();
         collect_functions(root, s.code, file, &mut found, &mut decls);
@@ -187,12 +187,30 @@ pub fn parse_files(sources: &[Source], opts: &ParseOptions) -> Result<Parsed> {
     })
 }
 
-fn syntax_errors(root: Node, file: &str, out: &mut Vec<Warning>) {
+/// The range of a GNU `case 1 ... 5:` label, as written. tree-sitter-c
+/// reads it as a value next to a syntax error.
+fn case_range(case: Node, src: &str) -> Option<String> {
+    if case.kind() != "case_statement" || !case.has_error() {
+        return None;
+    }
+    let mut c = case.walk();
+    let colon = case.children(&mut c).find(|n| n.kind() == ":")?;
+    let start = case.start_byte() + "case".len();
+    let text = src.get(start..colon.start_byte())?;
+    let (low, high) = text.split_once("...")?;
+    let tidy = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(format!("{} ... {}", tidy(low), tidy(high)))
+}
+
+fn syntax_errors(root: Node, src: &str, file: &str, out: &mut Vec<Warning>) {
     if !root.has_error() {
         return;
     }
     let mut stack = vec![root];
     while let Some(n) = stack.pop() {
+        if n.is_error() && n.parent().and_then(|p| case_range(p, src)).is_some() {
+            continue;
+        }
         if n.is_error() || n.is_missing() {
             out.push(Warning {
                 file: file.to_string(),
@@ -243,8 +261,11 @@ fn collect_functions<'t>(
                     .map(|p| {
                         named_children(p)
                             .into_iter()
-                            .filter_map(|p| p.child_by_field_name("declarator"))
-                            .filter_map(declared_name)
+                            .filter_map(|p| match p.kind() {
+                                // K&R: `int old(a, b) int a; char *b; { ... }`
+                                "identifier" => Some(p),
+                                _ => p.child_by_field_name("declarator").and_then(declared_name),
+                            })
                             .map(|n| src[n.byte_range()].to_string())
                             .collect()
                     })
@@ -636,9 +657,10 @@ impl<'a> Converter<'a> {
                         cases.last_mut().expect("just pushed")
                     }
                 };
-                match value {
-                    Some(v) => case.values.push(self.text.expr(v)),
-                    None => case.default = true,
+                match (case_range(child, self.text.src), value) {
+                    (Some(range), _) => case.values.push(range),
+                    (None, Some(v)) => case.values.push(self.text.expr(v)),
+                    (None, None) => case.default = true,
                 }
                 let mut stmts = Vec::new();
                 for s in named_children(child) {
@@ -692,7 +714,7 @@ mod tests {
             vec![
                 Stmt::Process("a <- 1".into()),
                 Stmt::Prep("int b".into()),
-                Stmt::Process("p <- a".into()),
+                Stmt::Process("p <- &a".into()),
             ]
         );
         assert_eq!(
@@ -804,6 +826,43 @@ mod tests {
         assert_eq!(cases[0].values, ["1", "2"]);
         assert_eq!(cases[0].body.last(), Some(&Stmt::Break));
         assert!(cases[1].default);
+    }
+
+    #[test]
+    fn address_of_is_kept_except_in_scanf() {
+        assert_eq!(one("p = (char *)&d;"), Stmt::Process("p <- &d".into()));
+        assert_eq!(one("x = *p;"), Stmt::Process("x <- p".into()));
+        assert_eq!(one(r#"scanf("%d", &n);"#), Stmt::Io("Read n".into()));
+    }
+
+    #[test]
+    fn call_through_a_function_pointer() {
+        assert_eq!(
+            one("r = (*fp)(3, 4);"),
+            Stmt::Process("r <- fp(3, 4)".into())
+        );
+    }
+
+    #[test]
+    fn line_break_inside_a_string_is_a_space() {
+        assert_eq!(
+            one(r#"printf("Hello\nWorld %d\n", r);"#),
+            Stmt::Io(r#"Print "Hello World ", r"#.into())
+        );
+    }
+
+    #[test]
+    fn switch_keeps_case_ranges() {
+        let code = "int main() { switch (x) { case 1 ... 5: y = 1; break; \
+                    case 'a'  ...'z': y = 2; break; } }";
+        let p = parse(code, &ParseOptions::default()).unwrap();
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        let Stmt::Switch { cases, .. } = &p.program.functions[0].body[0] else {
+            panic!()
+        };
+        assert_eq!(cases[0].values, ["1 ... 5"]);
+        assert_eq!(cases[1].values, ["'a' ... 'z'"]);
+        assert_eq!(cases[1].body.len(), 2);
     }
 
     #[test]

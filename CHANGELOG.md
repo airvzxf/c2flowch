@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A loop whose condition is always true (`for (;;)`, `while (1)`,
+  `while (true)`, `do ... while (1)`) is drawn without a decision symbol:
+  the body runs straight down, the back edge goes up on the right and each
+  `break` leaves through a line on the left. Before, `for (;;)` showed a
+  decision "true" with a "False" exit that is never taken. A loop without
+  a `break` has no exit.
+- `return` from `main` shows its value, as `End: f(x)`, unless it is `0`
+  or `EXIT_SUCCESS`. Before, a call in it was lost from the drawing.
+- Taking an address keeps its `&`: `p = &d` reads `p <- &d` and
+  `swap(&a, &b)` reads as written. A variable that `scanf` fills still
+  reads without it (`Read n`); `*p` and casts are still dropped.
+- `do { ... } while (0)` is drawn as the body run once, without a
+  decision symbol; a `break` or `continue` in it leaves through a line on
+  the left.
+
+### Fixed
+
+- `exit(...)`, `_Exit(...)`, `quick_exit(...)` and `abort()` end the flow
+  as a terminal symbol, so the code after them is no longer drawn as
+  reached from them.
+- `render -o main.svg` and `-o main.png` without `-f` write an SVG or a
+  PNG, chosen by the extension. Before, they wrote the text drawing into
+  the image file. `-f` still wins over the extension.
+- A call through a function pointer, `(*fp)(3, 4)`, reads `fp(3, 4)`
+  instead of `(fp)(3, 4)`.
+- A line break inside a string, `printf("Hello\nWorld")`, reads as a space
+  (`"Hello World"`) instead of joining the words.
+- A GNU case range, `case 1 ... 5:`, keeps its whole label and no longer
+  warns of a syntax error. Before, only its first value was kept.
+- The parameters of an old style (K&R) definition, `int add(a, b) int a;
+  int b; { ... }`, are no longer lost.
+- The body of a `do ... while` that always returns no longer draws a line
+  from the terminal symbol into the condition.
+
+### Added
+
+- Samples `resources/c/loop_forever.c`, `resources/c/program_exit.c`,
+  `resources/c/do_while_once.c` and `resources/c/functions_kr.c`.
+
 ## 2.5.8
 
 ### Fixed
