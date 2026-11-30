@@ -12,6 +12,9 @@
   a `break` has no exit.
 - `return` from `main` shows its value, as `End: f(x)`, unless it is `0`
   or `EXIT_SUCCESS`. Before, a call in it was lost from the drawing.
+- `do { ... } while (0)` is drawn as the body run once, without a
+  decision symbol; a `break` or `continue` in it leaves through a line on
+  the left.
 
 ### Fixed
 
@@ -23,7 +26,8 @@
 
 ### Added
 
-- Samples `resources/c/loop_forever.c` and `resources/c/program_exit.c`.
+- Samples `resources/c/loop_forever.c`, `resources/c/program_exit.c` and
+  `resources/c/do_while_once.c`.
 
 ## 2.5.8
 

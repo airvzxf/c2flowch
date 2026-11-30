@@ -212,6 +212,10 @@ fn is_continue(k: &JumpKind) -> bool {
     matches!(k, JumpKind::Continue)
 }
 
+fn is_break_or_continue(k: &JumpKind) -> bool {
+    matches!(k, JumpKind::Break | JumpKind::Continue)
+}
+
 /// Whether `body` has a `break` or `continue` that leaves `body` itself,
 /// that is, one not caught by an inner loop (or, for `break`, an inner
 /// `switch`).
@@ -228,6 +232,11 @@ fn ends_program(text: &str) -> bool {
 /// A loop condition that never fails.
 fn forever(cond: &str) -> bool {
     matches!(cond.trim(), "1" | "true" | "TRUE")
+}
+
+/// A loop condition that always fails: `do { ... } while (0)` runs once.
+fn never(cond: &str) -> bool {
+    matches!(cond.trim(), "0" | "false" | "FALSE")
 }
 
 fn leaves_with(body: &[Stmt], brk: bool) -> bool {
@@ -334,6 +343,7 @@ impl Layout {
                 }
             }
             Stmt::DoWhile { body, cond } if forever(cond) => self.forever_block(body, None),
+            Stmt::DoWhile { body, cond } if never(cond) => self.once_block(body, ctx),
             Stmt::DoWhile { body, cond } => self.do_block(body, cond),
             Stmt::Switch { expr, cases } => self.switch_block(expr, cases),
             Stmt::Break => jump(JumpKind::Break),
@@ -625,6 +635,50 @@ impl Layout {
 
         out.resolve(is_break, &break_targets);
         out.resolve(is_continue, &cont_targets);
+        out.height = xe + 1;
+        out.exit = Some(xe);
+        out
+    }
+
+    /// `do { ... } while (0)`: the body runs once, with no decision symbol.
+    /// Both `break` and `continue` leave it (`continue` jumps to the
+    /// condition, which fails), through a rail on the left.
+    fn once_block(&self, body: &[Stmt], ctx: Ctx) -> Block {
+        if !leaves_with(body, true) && !leaves_with(body, false) {
+            return self.seq(body, ctx);
+        }
+        let mut out = Block {
+            entry_line: true,
+            ..Block::default()
+        };
+        let b = self.seq(body, Ctx { break_left: true });
+        let b_top = 2;
+        out.paths.push(connector(0, 0, b_top, b.entry_line));
+        let (b_exit, b_h, b_left) = (b.exit.map(|v| v + b_top), b.height, b.left);
+        out.place(b, 0, b_top);
+        let xe = b_top + b_h + 1;
+        if let Some(e) = b_exit {
+            out.path(vec![(0, e), (0, xe)], End::Plain);
+        }
+        let top = out
+            .jumps
+            .iter()
+            .filter(|j| is_break_or_continue(&j.kind))
+            .map(|j| j.at.1)
+            .min()
+            .map_or(b_top, |y| y.clamp(b_top, xe - 1));
+        let lx = b_left - 3;
+        let end = if b_exit.is_some() {
+            End::Join
+        } else {
+            End::Plain
+        };
+        out.path(vec![(lx, top), (lx, xe), (0, xe)], end);
+        let mut targets = vec![((lx, top), Dir::Left), ((lx, top), Dir::Down)];
+        for y in top + 1..xe {
+            targets.push(((lx, y), Dir::Left));
+        }
+        out.resolve(is_break_or_continue, &targets);
         out.height = xe + 1;
         out.exit = Some(xe);
         out
