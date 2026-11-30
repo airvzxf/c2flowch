@@ -829,6 +829,22 @@ mod tests {
     }
 
     #[test]
+    fn call_through_a_function_pointer() {
+        assert_eq!(
+            one("r = (*fp)(3, 4);"),
+            Stmt::Process("r <- fp(3, 4)".into())
+        );
+    }
+
+    #[test]
+    fn line_break_inside_a_string_is_a_space() {
+        assert_eq!(
+            one(r#"printf("Hello\nWorld %d\n", r);"#),
+            Stmt::Io(r#"Print "Hello World ", r"#.into())
+        );
+    }
+
+    #[test]
     fn switch_keeps_case_ranges() {
         let code = "int main() { switch (x) { case 1 ... 5: y = 1; break; \
                     case 'a'  ...'z': y = 2; break; } }";

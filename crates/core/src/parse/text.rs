@@ -136,6 +136,16 @@ impl Text<'_> {
         let w = self.words;
         match n.kind() {
             "parenthesized_expression" => match named_children(n)[..] {
+                // `(*fp)(3, 4)` reads as `fp(3, 4)`: without the `*` the
+                // parentheses hold a bare name.
+                [inner] if matches!(inner.kind(), "pointer_expression" | "identifier") => {
+                    let text = self.expr(inner);
+                    if text.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                        text
+                    } else {
+                        format!("({text})")
+                    }
+                }
                 [inner] => format!("({})", self.expr(inner)),
                 _ => self.raw(n),
             },
@@ -399,7 +409,14 @@ fn flip(op: &str) -> String {
     .to_string()
 }
 
-/// Line breaks inside string literals mean nothing in a flowchart.
+/// Line breaks at the ends of a string literal mean nothing in a
+/// flowchart; one inside it separates words, so it reads as a space.
 fn strip_newlines(s: &str) -> String {
-    s.replace("\\r", "").replace("\\n", "")
+    let s = s.replace("\\r", "");
+    let (quote, body) = match s.strip_prefix('"').and_then(|b| b.strip_suffix('"')) {
+        Some(b) => ("\"", b),
+        None => ("", s.as_str()),
+    };
+    let words: Vec<&str> = body.split("\\n").filter(|w| !w.is_empty()).collect();
+    format!("{quote}{}{quote}", words.join(" "))
 }

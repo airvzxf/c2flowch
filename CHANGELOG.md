@@ -24,6 +24,10 @@
 - `render -o main.svg` and `-o main.png` without `-f` write an SVG or a
   PNG, chosen by the extension. Before, they wrote the text drawing into
   the image file. `-f` still wins over the extension.
+- A call through a function pointer, `(*fp)(3, 4)`, reads `fp(3, 4)`
+  instead of `(fp)(3, 4)`.
+- A line break inside a string, `printf("Hello\nWorld")`, reads as a space
+  (`"Hello World"`) instead of joining the words.
 - A GNU case range, `case 1 ... 5:`, keeps its whole label and no longer
   warns of a syntax error. Before, only its first value was kept.
 - The parameters of an old style (K&R) definition, `int add(a, b) int a;
