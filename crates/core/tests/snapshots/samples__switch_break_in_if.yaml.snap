@@ -1,0 +1,26 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: switch_break_in_if.c
+lang: en
+functions:
+- name: g
+  params:
+  - n
+  body:
+  - switch:
+      expr: n
+      cases:
+      - values:
+        - '2'
+        body:
+        - if:
+            cond: n > 3
+            then:
+            - break
+        - return: n
+      - default: true
+        body:
+        - process: n <- n + 1
+  - return: '0'

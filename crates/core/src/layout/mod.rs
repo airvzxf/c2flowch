@@ -933,6 +933,13 @@ impl Layout {
         }
         if let Some(pe) = prev_exit {
             out.path(vec![(bx, pe), (bx, xe), (0, xe)], end);
+            // A `break` whose line comes down on the right of the last
+            // case joins that case's exit line instead of crossing it.
+            break_targets.extend(
+                side_targets((bx, pe), (bx, xe))
+                    .into_iter()
+                    .filter(|t| t.1 == Dir::Left),
+            );
         }
         if !break_exits.is_empty() || prev_exit.is_some() {
             let far = if break_exits.is_empty() { bx } else { kx };
