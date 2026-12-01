@@ -21,6 +21,9 @@
   that one's line. Before, it ended in a short line that went nowhere.
 - A `goto`, `break` or `continue` line with no free column beside a
   branch or a loop's back edge opens one, so the lines never touch (`||`).
+- A branch that is only a `goto`, `break` or `continue`, `if (x > 9) goto
+  retry;`, starts its line at the corner beside the decision. Before, it
+  went down three rows first and could turn back up beside itself.
 
 ## 2.7.0
 
