@@ -17,6 +17,8 @@
 - A `while` or `for` loop whose body never reaches its end,
   `while (a--) if (b) continue; else break;`, has no empty rows below the
   body. Before, its exit line was up to four rows too long.
+- A second `goto` to a label that another `goto` already reaches joins
+  that one's line. Before, it ended in a short line that went nowhere.
 
 ## 2.7.0
 

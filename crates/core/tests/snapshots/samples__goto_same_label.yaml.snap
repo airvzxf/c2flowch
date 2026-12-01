@@ -1,0 +1,24 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: goto_same_label.c
+lang: en
+functions:
+- name: p
+  params:
+  - x
+  body:
+  - label: retry
+  - if:
+      cond: x > 10
+      then:
+      - process: x <- x - 3
+      - goto: retry
+      else:
+      - process: x <- x + 1
+      - if:
+          cond: x > 9
+          then:
+          - goto: retry
+  - return: x
