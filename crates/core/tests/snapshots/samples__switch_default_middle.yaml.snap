@@ -1,0 +1,32 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: switch_default_middle.c
+lang: en
+functions:
+- name: t
+  params:
+  - c
+  body:
+  - process: r <- 0
+  - switch:
+      expr: c
+      cases:
+      - values:
+        - '1'
+        body:
+        - process: r <- 1
+      - default: true
+        body:
+        - process: r <- r + 10
+      - values:
+        - '2'
+        body:
+        - process: r <- r + 2
+        - break
+      - values:
+        - '3'
+        body:
+        - return: '3'
+  - return: r
