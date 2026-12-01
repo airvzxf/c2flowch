@@ -134,6 +134,18 @@ impl Block {
         self.paths.push(Path::new(points, end));
     }
 
+    /// Nothing but one jump on a line cell, such as a branch `goto x;`.
+    fn is_bare_jump(&self) -> bool {
+        self.jumps.len() == 1
+            && self.height == 1
+            && self.exit.is_none()
+            && self.shapes.is_empty()
+            && self.paths.is_empty()
+            && self.labels.is_empty()
+            && self.routes.is_empty()
+            && self.anchors.is_empty()
+    }
+
     /// Moves `other` by (dx, dy) and adds it to this block. Size and
     /// exit of this block are left to the caller.
     /// Lowest row with something drawn on it, or where a jump starts.
@@ -470,18 +482,25 @@ impl Layout {
         let e_bottom = e_top + e.height;
         out.place(e, 0, e_top);
 
-        // "True": to one side.
-        let t_top = MID + 3;
+        // "True": to one side. A branch that is only a jump starts its line
+        // at the corner, so it may turn up or down from there.
+        let t_top = if t.is_bare_jump() { MID } else { MID + 3 };
         let t_end = t_top - i32::from(!t.entry_line);
         let t_endk = if t.entry_line { End::Plain } else { End::Shape };
         let tx = if on_left {
             let tx = out.left - HGAP - t.right;
-            out.path(vec![(d_left - 1, MID), (tx, MID), (tx, t_end)], t_endk);
+            out.path(
+                dedup(vec![(d_left - 1, MID), (tx, MID), (tx, t_end)]),
+                t_endk,
+            );
             out.label(d_left - 1 - width(yes), MID - 1, yes);
             tx
         } else {
             let tx = out.right.max(d_right + 2) + HGAP - t.left;
-            out.path(vec![(d_right + 1, MID), (tx, MID), (tx, t_end)], t_endk);
+            out.path(
+                dedup(vec![(d_right + 1, MID), (tx, MID), (tx, t_end)]),
+                t_endk,
+            );
             out.label(d_right + 2, MID - 1, yes);
             tx
         };
@@ -996,6 +1015,12 @@ impl Layout {
         }
         out
     }
+}
+
+/// The points of a polyline without repeated consecutive points.
+fn dedup(mut points: Vec<Pt>) -> Vec<Pt> {
+    points.dedup();
+    points
 }
 
 fn jump(kind: JumpKind) -> Block {
