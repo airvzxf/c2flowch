@@ -265,3 +265,16 @@ fn draws_preprocessor_conditions_in_a_function_as_decisions() {
         .stdout(predicate::str::contains("cond: '#ifdef DEBUG'"))
         .stderr(predicate::str::contains("#if").not());
 }
+
+#[test]
+fn render_of_c_source_says_to_parse_it_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("prog.c");
+    fs::write(&c, CODE).unwrap();
+    cmd()
+        .args(["render", c.to_str().unwrap()])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("is C source"))
+        .stderr(predicate::str::contains("c2flowch parse"));
+}

@@ -190,6 +190,13 @@ fn parse(inputs: &[PathBuf], output: Option<PathBuf>, level: u8, lang: Language)
     Ok(())
 }
 
+/// A `.c` or `.h` file, whatever the case of its extension.
+fn is_c_source(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("c") || e.eq_ignore_ascii_case("h"))
+}
+
 fn render(
     input: &Path,
     output: Option<&Path>,
@@ -198,8 +205,17 @@ fn render(
     color: bool,
 ) -> Result<()> {
     let yaml = fs::read_to_string(input).with_context(|| format!("reading {}", input.display()))?;
-    let program =
-        Program::from_yaml(&yaml).with_context(|| format!("reading {}", input.display()))?;
+    let program = Program::from_yaml(&yaml).with_context(|| {
+        if is_c_source(input) {
+            format!(
+                "{0} is C source, and render reads the YAML that parse writes: \
+                 run `c2flowch parse {0}` first, then render the .yaml file",
+                input.display()
+            )
+        } else {
+            format!("reading {}", input.display())
+        }
+    })?;
     for w in c2flowch_core::validate(&program) {
         eprintln!("warning: {}: {w}", input.display());
     }

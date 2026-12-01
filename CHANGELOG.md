@@ -26,6 +26,8 @@
   went down three rows first and could turn back up beside itself.
 - The exit line of a `do … while` without `break` leaves right below the
   condition, like any decision. Before, it was two rows longer.
+- `render file.c` says that the file is C source and that `parse` comes
+  first. Before, it only said that the YAML was not a program.
 
 ## 2.7.0
 
