@@ -8,6 +8,10 @@
   its loop or `switch`: in `for (;;) if (a--) continue; else break;`, and
   in the last case of a `switch`, `default: break;`. Before, its line made
   a detour to the side and back (a zigzag).
+- A `default` that is not the last case is labeled "True" like the other
+  cases, and its line comes back up on the right to the start of its body.
+  Before, it had no label, started with a stub (`( default )|`) and crossed
+  the chain of cases on the left.
 
 ## 2.7.1
 

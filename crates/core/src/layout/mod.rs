@@ -1001,9 +1001,12 @@ impl Layout {
             node.y = r;
             out.span(node.x, node.right());
             if let Some(dr) = default_row {
+                let sx = node.right() + 3 + width(yes);
+                out.path(vec![(node.right() + 1, r), (sx, r)], End::Plain);
+                out.label(node.right() + 2, r - 1, yes);
                 out.routes.push(Route {
-                    from: (node.right() + 1, r),
-                    targets: vec![((bx, dr), Dir::Right)],
+                    from: (sx, r),
+                    targets: vec![((bx, dr), Dir::Right), ((bx, dr), Dir::Left)],
                 });
             }
             out.shapes.push(node);
