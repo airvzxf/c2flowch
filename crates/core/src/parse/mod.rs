@@ -202,6 +202,17 @@ fn case_range(case: Node, src: &str) -> Option<String> {
     Some(format!("{} ... {}", tidy(low), tidy(high)))
 }
 
+/// The `(c)` of `switch (c) case 7: ...`, a `switch` without braces.
+/// tree-sitter-c only reads a braced body, so it leaves `switch (c)` in a
+/// syntax error and the `case` that follows as the next statement.
+fn braceless_switch(n: Node) -> Option<Node> {
+    if !n.is_error() || n.child(0)?.kind() != "switch" || n.child_count() != 2 {
+        return None;
+    }
+    let expr = n.child(1)?;
+    (expr.kind() == "parenthesized_expression" && !expr.has_error()).then_some(expr)
+}
+
 fn syntax_errors(root: Node, src: &str, file: &str, out: &mut Vec<Warning>) {
     if !root.has_error() {
         return;
@@ -209,6 +220,9 @@ fn syntax_errors(root: Node, src: &str, file: &str, out: &mut Vec<Warning>) {
     let mut stack = vec![root];
     while let Some(n) = stack.pop() {
         if n.is_error() && n.parent().and_then(|p| case_range(p, src)).is_some() {
+            continue;
+        }
+        if braceless_switch(n).is_some() {
             continue;
         }
         if n.is_error() || n.is_missing() {
@@ -404,8 +418,12 @@ impl<'a> Converter<'a> {
     fn stmt(&mut self, n: Node, out: &mut Vec<Stmt>) {
         match n.kind() {
             "compound_statement" => {
-                for child in named_children(n) {
-                    self.stmt(child, out);
+                let mut children = named_children(n).into_iter();
+                while let Some(child) = children.next() {
+                    match braceless_switch(child) {
+                        Some(expr) => self.braceless_switch(expr, children.next(), out),
+                        None => self.stmt(child, out),
+                    }
                 }
             }
             "expression_statement" => {
@@ -688,6 +706,56 @@ impl<'a> Converter<'a> {
         });
     }
 
+    /// `switch (c) case 7: return 7;`: the body is the one statement after
+    /// the label. tree-sitter-c puts the statements that follow the
+    /// `switch` in the same `case`, so they go back to `out` after it.
+    fn braceless_switch(&mut self, expr: Node, body: Option<Node>, out: &mut Vec<Stmt>) {
+        let expr = self.text.condition(expr);
+        let Some(body) = body else {
+            out.push(Stmt::Switch {
+                expr,
+                cases: Vec::new(),
+            });
+            return;
+        };
+        if body.kind() != "case_statement" {
+            self.warn(body, "statement before the first `case` is never run");
+            out.push(Stmt::Switch {
+                expr,
+                cases: Vec::new(),
+            });
+            return;
+        }
+        let value = body.child_by_field_name("value");
+        let mut case = Case {
+            values: Vec::new(),
+            default: false,
+            body: Vec::new(),
+        };
+        self.case_label(body, value, &mut case);
+        let mut rest = named_children(body)
+            .into_iter()
+            .filter(|s| Some(*s) != value);
+        if let Some(s) = rest.next() {
+            self.stmt(s, &mut case.body);
+        }
+        out.push(Stmt::Switch {
+            expr,
+            cases: vec![case],
+        });
+        for s in rest {
+            self.stmt(s, out);
+        }
+    }
+
+    fn case_label(&mut self, label: Node, value: Option<Node>, case: &mut Case) {
+        match (case_range(label, self.text.src), value) {
+            (Some(range), _) => case.values.push(range),
+            (None, Some(v)) => case.values.push(self.text.expr(v)),
+            (None, None) => case.default = true,
+        }
+    }
+
     fn switch(&mut self, n: Node, out: &mut Vec<Stmt>) {
         let expr = self.condition(n);
         let mut cases: Vec<Case> = Vec::new();
@@ -710,11 +778,7 @@ impl<'a> Converter<'a> {
                         cases.last_mut().expect("just pushed")
                     }
                 };
-                match (case_range(child, self.text.src), value) {
-                    (Some(range), _) => case.values.push(range),
-                    (None, Some(v)) => case.values.push(self.text.expr(v)),
-                    (None, None) => case.default = true,
-                }
+                self.case_label(child, value, case);
                 let mut stmts = Vec::new();
                 for s in named_children(child) {
                     if Some(s) != value {
@@ -944,6 +1008,45 @@ mod tests {
             one(r#"printf("Hello\nWorld %d\n", r);"#),
             Stmt::Io(r#"Print "Hello World ", r"#.into())
         );
+    }
+
+    #[test]
+    fn switch_without_braces_has_one_statement() {
+        let code = "int main() { switch (c) case 7: return 7; return 0; }";
+        let p = parse(code, &ParseOptions::default()).unwrap();
+        assert_eq!(
+            p.program.functions[0].body,
+            vec![
+                Stmt::Switch {
+                    expr: "c".into(),
+                    cases: vec![Case {
+                        values: vec!["7".into()],
+                        default: false,
+                        body: vec![Stmt::Return(Some("7".into()))],
+                    }],
+                },
+                Stmt::Return(Some("0".into())),
+            ]
+        );
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    }
+
+    #[test]
+    fn switch_without_braces_or_case_never_runs_its_statement() {
+        let code = "int main() { switch (c) x = 1; return 0; }";
+        let p = parse(code, &ParseOptions::default()).unwrap();
+        assert_eq!(
+            p.program.functions[0].body,
+            vec![
+                Stmt::Switch {
+                    expr: "c".into(),
+                    cases: vec![],
+                },
+                Stmt::Return(Some("0".into())),
+            ]
+        );
+        let messages: Vec<_> = p.warnings.iter().map(|w| w.message.as_str()).collect();
+        assert_eq!(messages, ["statement before the first `case` is never run"]);
     }
 
     #[test]

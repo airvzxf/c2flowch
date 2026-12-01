@@ -1,0 +1,25 @@
+---
+source: crates/core/tests/samples.rs
+expression: render_ascii(&p)
+---
+(  Start: pick(c)  )
+          |
+          v
+         /\
+       /    \
+     /        \
+    <    c     >
+     \        /
+       \    /
+         \/
+          |
+          v   True
+        ( 7 )-------------+
+   False  |               v
+          |        (  Return: 7  )
+          |
+          |
+          |
+          |
+          v
+   (  Return: 0  )
