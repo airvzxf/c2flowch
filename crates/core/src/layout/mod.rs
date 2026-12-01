@@ -234,6 +234,28 @@ fn side_targets(a: Pt, b: Pt) -> Vec<(Pt, Dir)> {
     out
 }
 
+/// Whether nothing of `b` is drawn on column `x` from row `y0` to row `y1`.
+fn column_free(b: &Block, x: i32, y0: i32, y1: i32) -> bool {
+    let rows = y0..=y1;
+    let shapes = b
+        .shapes
+        .iter()
+        .any(|s| s.x <= x && x <= s.right() && s.y <= y1 && y0 <= s.bottom());
+    let paths = b
+        .paths
+        .iter()
+        .flat_map(Path::cells)
+        .any(|p| p.0 == x && rows.contains(&p.1));
+    let labels = b
+        .labels
+        .iter()
+        .any(|l| l.x <= x && x <= l.right() && rows.contains(&l.y));
+    let starts = b.routes.iter().map(|r| r.from);
+    let jumps = b.jumps.iter().map(|j| j.at);
+    let points = starts.chain(jumps).any(|p| p.0 == x && rows.contains(&p.1));
+    !(shapes || paths || labels || points)
+}
+
 fn is_break(k: &JumpKind) -> bool {
     matches!(k, JumpKind::Break)
 }
@@ -643,10 +665,34 @@ impl Layout {
             .filter(|j| is_break(&j.kind))
             .map(|j| j.at.1)
             .min();
+        let xe = be + 1;
+        // A `break` on the main column with nothing drawn below it (the body
+        // never falls out at the bottom) goes straight down to the exit.
+        // It ends one row below the lowest thing drawn, or two when other
+        // `break`s have to join it.
+        let breaks = out.jumps.iter().filter(|j| is_break(&j.kind)).count();
+        let low = out.drawn_bottom() + 1 + i32::from(breaks > 1);
+        let straight = if col_exit.is_none() {
+            out.jumps
+                .iter()
+                .filter(|j| is_break(&j.kind) && j.at.0 == 0)
+                .map(|j| j.at.1)
+                .filter(|&y| column_free(&out, 0, y + 1, low))
+                .min()
+        } else {
+            None
+        };
+        if let Some(y) = straight {
+            out.jumps.retain(|j| !(is_break(&j.kind) && j.at == (0, y)));
+            out.path(vec![(0, y), (0, low)], End::Plain);
+            out.resolve(is_break, &side_targets((0, y), (0, low)));
+            out.height = low + 1;
+            out.exit = Some(low);
+            return out;
+        }
         match first_break {
             Some(top) => {
                 let lx = col_left - 3;
-                let xe = be + 1;
                 let top = top.clamp(b_top, xe - 1);
                 out.path(vec![(lx, top), (lx, xe), (0, xe)], End::Plain);
                 let mut targets = vec![((lx, top), Dir::Left), ((lx, top), Dir::Down)];
@@ -940,7 +986,8 @@ impl Layout {
             out.place(body, bx, b_top);
             prev_exit = None;
             match exit {
-                Some(e) if br.brk => break_exits.push(e),
+                // The last case falls out of the switch, `break` or not.
+                Some(e) if br.brk && i + 1 < n => break_exits.push(e),
                 Some(e) => prev_exit = Some(e),
                 None => {}
             }

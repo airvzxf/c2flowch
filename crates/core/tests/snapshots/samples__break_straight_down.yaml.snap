@@ -1,0 +1,57 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: break_straight_down.c
+lang: en
+functions:
+- name: forever
+  params:
+  - a
+  - b
+  body:
+  - for:
+      body:
+      - if:
+          cond: a--
+          then:
+          - continue
+          else:
+          - break
+  - while:
+      cond: '1'
+      body:
+      - if:
+          cond: a > 3
+          then:
+          - break
+      - process: a <- a + 1
+      - if:
+          cond: b
+          then:
+          - continue
+          else:
+          - break
+  - return: '0'
+- name: last_case
+  params:
+  - n
+  body:
+  - process: s <- 0
+  - for:
+      init: i <- 0
+      cond: i < n
+      update: i <- i + 1
+      body:
+      - switch:
+          expr: s
+          cases:
+          - values:
+            - '5'
+            body:
+            - return: '5'
+          - default: true
+            body:
+            - break
+      - process: s <- s * 2
+  - return: s
