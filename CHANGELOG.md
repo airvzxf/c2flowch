@@ -24,6 +24,8 @@
 - A branch that is only a `goto`, `break` or `continue`, `if (x > 9) goto
   retry;`, starts its line at the corner beside the decision. Before, it
   went down three rows first and could turn back up beside itself.
+- The exit line of a `do … while` without `break` leaves right below the
+  condition, like any decision. Before, it was two rows longer.
 
 ## 2.7.0
 

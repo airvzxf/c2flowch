@@ -36,8 +36,6 @@ expression: render_ascii(&p)
              \/
        False  |
               |
-              |
-              |
               v
       *-----------------*
      /   Print "Fin"   /
