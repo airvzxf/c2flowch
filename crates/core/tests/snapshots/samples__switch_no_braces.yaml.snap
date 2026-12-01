@@ -1,0 +1,19 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: switch_no_braces.c
+lang: en
+functions:
+- name: pick
+  params:
+  - c
+  body:
+  - switch:
+      expr: c
+      cases:
+      - values:
+        - '7'
+        body:
+        - return: '7'
+  - return: '0'

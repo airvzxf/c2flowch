@@ -28,6 +28,9 @@
   condition, like any decision. Before, it was two rows longer.
 - `render file.c` says that the file is C source and that `parse` comes
   first. Before, it only said that the YAML was not a program.
+- A `switch` without braces, `switch (c) case 7: return 7;`, is drawn as a
+  `switch` with one case. Before, it was a syntax error: the label came out
+  as plain text and took the statements after the `switch` with it.
 
 ## 2.7.0
 
