@@ -29,6 +29,8 @@ use route::Route;
 const GAP: i32 = 2;
 /// Columns between a column and the next one on its right.
 const HGAP: i32 = 4;
+/// Most blank columns opened to keep jump lines apart, per function.
+const MAX_WIDEN: usize = 8;
 
 /// Lays out every function of a program, in order.
 pub fn layout(program: &Program) -> Vec<Diagram> {
@@ -340,9 +342,23 @@ impl Layout {
             }
         }
 
-        let mut paths = b.paths;
-        let unrouted = route::route_all(&b.shapes, &b.labels, &mut paths, &b.routes);
-        let mut d = Diagram::new(f.name.clone(), b.shapes, paths, b.labels);
+        // Where a jump runs right next to a parallel line for lack of room,
+        // open a blank column between them and route again.
+        let (mut shapes, mut labels, mut routes) = (b.shapes, b.labels, b.routes);
+        let mut base = b.paths;
+        let mut widened = 0;
+        let (paths, unrouted) = loop {
+            let mut paths = base.clone();
+            let unrouted = route::route_all(&shapes, &labels, &mut paths, &routes);
+            match route::crowded_column(&shapes, &labels, &paths, base.len()) {
+                Some(x) if widened < MAX_WIDEN => {
+                    widened += 1;
+                    route::insert_column(x, &mut shapes, &mut labels, &mut base, &mut routes);
+                }
+                _ => break (paths, unrouted),
+            }
+        };
+        let mut d = Diagram::new(f.name.clone(), shapes, paths, labels);
         d.unrouted = unrouted;
         d
     }

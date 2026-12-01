@@ -282,3 +282,69 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
     cells.reverse();
     Some(Path::new(cells, End::Join))
 }
+
+/// A column where a routed jump runs right next to a parallel line (drawn
+/// `||`) and a blank column could go in between: returns `x` such that the
+/// new column goes right after column `x`. `paths[routed..]` are the jumps.
+/// No symbol or label may straddle the gap, so it opens cleanly.
+pub(crate) fn crowded_column(
+    shapes: &[Shape],
+    labels: &[Label],
+    paths: &[Path],
+    routed: usize,
+) -> Option<i32> {
+    let masks: Vec<_> = paths.iter().map(Path::masks).collect();
+    let vertical = |m: Option<&u8>| m.is_some_and(|&m| m == UP | DOWN);
+    let opens = |x: i32| {
+        shapes.iter().all(|s| !(s.x <= x && x < s.right()))
+            && labels.iter().all(|l| !(l.x <= x && x < l.right()))
+    };
+    for (i, mi) in masks.iter().enumerate().skip(routed) {
+        for (&p, m) in mi {
+            if !vertical(Some(m)) {
+                continue;
+            }
+            for q in [(p.0 - 1, p.1), (p.0 + 1, p.1)] {
+                let x = p.0.min(q.0);
+                if masks
+                    .iter()
+                    .enumerate()
+                    .any(|(j, mj)| j != i && vertical(mj.get(&q)))
+                    && opens(x)
+                {
+                    return Some(x);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Opens a blank column right after column `x`: everything to its right
+/// moves one column right, and lines across the gap get one cell longer.
+pub(crate) fn insert_column(
+    x: i32,
+    shapes: &mut [Shape],
+    labels: &mut [Label],
+    paths: &mut [Path],
+    routes: &mut [Route],
+) {
+    let mv = |p: &mut Pt| {
+        if p.0 > x {
+            p.0 += 1;
+        }
+    };
+    for s in shapes.iter_mut().filter(|s| s.x > x) {
+        s.x += 1;
+    }
+    for l in labels.iter_mut().filter(|l| l.x > x) {
+        l.x += 1;
+    }
+    for p in paths.iter_mut() {
+        p.points.iter_mut().for_each(mv);
+    }
+    for r in routes.iter_mut() {
+        mv(&mut r.from);
+        r.targets.iter_mut().for_each(|t| mv(&mut t.0));
+    }
+}
