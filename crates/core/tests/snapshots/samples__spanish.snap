@@ -96,8 +96,6 @@ expression: "render_ascii(&program(&name, &code, 3, Language::Es))"
                  \/
            Falso  |
                   |
-                  |
-                  |
                   v
               (  Fin  )
 

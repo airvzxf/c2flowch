@@ -50,8 +50,6 @@ expression: render_ascii(&p)
                   \/                        |
             False  |                        |
                    |                        |
-                   |                        |
-                   |                        |
                    v                        |
                   /\                        |
                 /    \                      |
@@ -61,8 +59,6 @@ expression: render_ascii(&p)
                 \    /
                   \/
             False  |
-                   |
-                   |
                    |
                    v
            *-----------------*

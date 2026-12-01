@@ -829,8 +829,13 @@ impl Layout {
         );
         out.label(d_right + 2, d0 + MID - 1, yes);
 
-        let xe = d0 + DH + 2;
-        out.path(vec![(0, d0 + DH), (0, xe)], End::Plain);
+        // Like a decision, the flow leaves below its bottom tip; a `break`
+        // needs two more rows to join that line from the side.
+        let breaks = out.jumps.iter().any(|j| is_break(&j.kind));
+        let xe = d0 + DH + 2 * i32::from(breaks);
+        if breaks {
+            out.path(vec![(0, d0 + DH), (0, xe)], End::Plain);
+        }
         out.label(-2 - width(no), d0 + DH, no);
 
         let cont = [
@@ -839,7 +844,9 @@ impl Layout {
             ((0, j), Dir::Down),
         ];
         out.resolve(is_continue, &cont);
-        out.resolve(is_break, &side_targets((0, d0 + DH), (0, xe)));
+        if breaks {
+            out.resolve(is_break, &side_targets((0, d0 + DH), (0, xe)));
+        }
         out.height = xe + 1;
         out.exit = Some(xe);
         out
