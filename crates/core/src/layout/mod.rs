@@ -78,6 +78,9 @@ struct Block {
     jumps: Vec<Jump>,
     /// `goto` targets.
     anchors: Vec<(String, Pt)>,
+    /// Cells of the line down a `switch`'s chain of cases: a jump may cross
+    /// it only at a high cost, so it goes around the chain when it can.
+    guards: Vec<Pt>,
     left: i32,
     right: i32,
     height: i32,
@@ -144,6 +147,7 @@ impl Block {
             && self.labels.is_empty()
             && self.routes.is_empty()
             && self.anchors.is_empty()
+            && self.guards.is_empty()
     }
 
     /// Moves `other` by (dx, dy) and adds it to this block. Size and
@@ -189,6 +193,7 @@ impl Block {
         }));
         self.anchors
             .extend(other.anchors.into_iter().map(|(n, p)| (n, mv(p))));
+        self.guards.extend(other.guards.into_iter().map(mv));
     }
 
     /// Turns the pending jumps of one kind into routes to `targets`.
@@ -378,16 +383,24 @@ impl Layout {
 
         // Where a jump runs right next to a parallel line for lack of room,
         // open a blank column between them and route again.
-        let (mut shapes, mut labels, mut routes) = (b.shapes, b.labels, b.routes);
+        let (mut shapes, mut labels, mut routes, mut guards) =
+            (b.shapes, b.labels, b.routes, b.guards);
         let mut base = b.paths;
         let mut widened = 0;
         let (paths, unrouted) = loop {
             let mut paths = base.clone();
-            let unrouted = route::route_all(&shapes, &labels, &mut paths, &routes);
+            let unrouted = route::route_all(&shapes, &labels, &mut paths, &routes, &guards);
             match route::crowded_column(&shapes, &labels, &paths, base.len()) {
                 Some(x) if widened < MAX_WIDEN => {
                     widened += 1;
-                    route::insert_column(x, &mut shapes, &mut labels, &mut base, &mut routes);
+                    route::insert_column(
+                        x,
+                        &mut shapes,
+                        &mut labels,
+                        &mut base,
+                        &mut routes,
+                        &mut guards,
+                    );
                 }
                 _ => break (paths, unrouted),
             }
@@ -1018,6 +1031,7 @@ impl Layout {
         for w in chain.windows(2) {
             out.path(vec![(0, w[0] + 1), (0, w[1] - 1)], End::Shape);
             out.label(-2 - width(no), w[0] + 1, no);
+            out.guards.extend((w[0] + 1..w[1]).map(|y| (0, y)));
         }
 
         let mut break_targets = vec![

@@ -12,6 +12,9 @@
   cases, and its line comes back up on the right to the start of its body.
   Before, it had no label, started with a stub (`( default )|`) and crossed
   the chain of cases on the left.
+- A `continue` in a case of a `switch` inside a `for`, `case 0: continue;`,
+  goes down on the right of the cases to the update of the loop. Before, its
+  line came back across the chain of cases and went down on the left.
 
 ## 2.7.1
 

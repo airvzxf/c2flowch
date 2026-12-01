@@ -36,6 +36,9 @@ const CROSS: u32 = 25;
 /// Extra cost of a cell next to a line that runs the same way, so two
 /// parallel lines keep a blank column (or row) between them.
 const ALONG: u32 = 3;
+/// Extra cost of crossing a guarded line, the chain of cases of a `switch`:
+/// a line through the chain reads as one more case.
+const GUARD: u32 = 20;
 const MARGIN: i32 = 8;
 
 struct Grid {
@@ -45,6 +48,7 @@ struct Grid {
     h: i32,
     wall: Vec<bool>,
     mask: Vec<u8>,
+    guard: Vec<bool>,
 }
 
 impl Grid {
@@ -75,6 +79,7 @@ pub(crate) fn route_all(
     labels: &[Label],
     paths: &mut Vec<Path>,
     routes: &[Route],
+    guards: &[Pt],
 ) -> usize {
     if routes.is_empty() {
         return 0;
@@ -106,7 +111,13 @@ pub(crate) fn route_all(
         h,
         wall: vec![false; size],
         mask: vec![0; size],
+        guard: vec![false; size],
     };
+    for &p in guards {
+        if let Some(i) = grid.idx(p) {
+            grid.guard[i] = true;
+        }
+    }
     for s in shapes {
         for y in s.y..=s.bottom() {
             for x in s.x - 1..=s.right() + 1 {
@@ -199,16 +210,18 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
             .iter()
             .any(|&q| g.idx(q).is_some_and(|i| g.mask[i] & axis == axis))
     };
-    // A cell the line may enter while moving in direction `d`, and whether
-    // entering it is a crossing.
-    let enter = |p: Pt, d: Dir| -> Option<(usize, bool)> {
+    // A cell the line may enter while moving in direction `d`, and what
+    // crossing a line there costs.
+    let enter = |p: Pt, d: Dir| -> Option<(usize, u32)> {
         let i = g.idx(p)?;
         if g.wall[i] {
             return None;
         }
         match g.mask[i] {
-            0 => Some((i, false)),
-            m if straight(m) && m & d.bit() == 0 => Some((i, true)),
+            0 => Some((i, 0)),
+            m if straight(m) && m & d.bit() == 0 => {
+                Some((i, CROSS + if g.guard[i] { GUARD } else { 0 }))
+            }
             _ => None,
         }
     };
@@ -218,7 +231,7 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
             continue;
         }
         if let Some((i, cross)) = enter(step(r.from, d), d) {
-            let c = 1 + if cross { CROSS } else { 0 };
+            let c = 1 + cross;
             let s = state(i, d);
             cost[s] = c;
             prev[s] = usize::MAX - 1;
@@ -257,7 +270,7 @@ fn search(g: &Grid, r: &Route) -> Option<Path> {
             let nc = c
                 + 1
                 + if nd != d { BEND } else { 0 }
-                + if cross { CROSS } else { 0 }
+                + cross
                 + if along(step(p, nd), nd) { ALONG } else { 0 };
             let ns = state(ni, nd);
             if nc < cost[ns] {
@@ -328,6 +341,7 @@ pub(crate) fn insert_column(
     labels: &mut [Label],
     paths: &mut [Path],
     routes: &mut [Route],
+    guards: &mut [Pt],
 ) {
     let mv = |p: &mut Pt| {
         if p.0 > x {
@@ -347,4 +361,5 @@ pub(crate) fn insert_column(
         mv(&mut r.from);
         r.targets.iter_mut().for_each(|t| mv(&mut t.0));
     }
+    guards.iter_mut().for_each(mv);
 }
