@@ -33,7 +33,6 @@ expression: render_ascii(&p)
    False  |
           |
           |
-          |
           v
     (  Return  )
 

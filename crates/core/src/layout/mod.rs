@@ -134,6 +134,22 @@ impl Block {
 
     /// Moves `other` by (dx, dy) and adds it to this block. Size and
     /// exit of this block are left to the caller.
+    /// Lowest row with something drawn on it, or where a jump starts.
+    fn drawn_bottom(&self) -> i32 {
+        let shapes = self.shapes.iter().map(Shape::bottom);
+        let paths = self.paths.iter().flat_map(|p| p.points.iter().map(|q| q.1));
+        let labels = self.labels.iter().map(|l| l.y);
+        let routes = self.routes.iter().map(|r| r.from.1);
+        let jumps = self.jumps.iter().map(|j| j.at.1);
+        shapes
+            .chain(paths)
+            .chain(labels)
+            .chain(routes)
+            .chain(jumps)
+            .max()
+            .unwrap_or(0)
+    }
+
     fn place(&mut self, other: Block, dx: i32, dy: i32) {
         let mv = |p: Pt| (p.0 + dx, p.1 + dy);
         self.span(other.left + dx, other.right + dx);
@@ -647,11 +663,15 @@ impl Layout {
             t.0 = (t.0.0 + bx, t.0.1 + b_top);
         }
         let col_exit = col.exit.map(|v| v + b_top);
-        let be = b_top + col.height + 1;
+        let mut be = b_top + col.height + 1;
         // The back edge passes right of the "True" label.
         let rx = (bx + col.right + 3).max(d_right + 3 + width(yes));
         let needs_rail = update.is_none() && leaves_with(body, false);
         out.place(col, bx, b_top);
+        if col_exit.is_none() {
+            // Nothing leaves the body at the bottom: no empty rows below it.
+            be = be.min(out.drawn_bottom().max(d0 + DH));
+        }
 
         // Lowest row of the back edge on the right.
         let mut rail_end = be;
