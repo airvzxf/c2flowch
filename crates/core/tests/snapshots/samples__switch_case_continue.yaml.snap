@@ -1,0 +1,37 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: switch_case_continue.c
+lang: en
+functions:
+- name: main
+  entry: true
+  body:
+  - process: sum <- 0
+  - for:
+      init: i <- 0
+      cond: i < 8
+      update: i <- i + 1
+      body:
+      - switch:
+          expr: i % 4
+          cases:
+          - values:
+            - '0'
+            body:
+            - continue
+          - values:
+            - '1'
+            body:
+            - process: sum <- sum + 1
+          - values:
+            - '2'
+            body:
+            - break
+          - default: true
+            body:
+            - process: sum <- sum - 1
+      - process: sum <- sum * 2
+  - io: Print "sum = ", sum
+  - return: '0'
