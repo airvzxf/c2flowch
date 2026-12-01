@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A `break` with nothing drawn below it goes straight down to the exit of
+  its loop or `switch`: in `for (;;) if (a--) continue; else break;`, and
+  in the last case of a `switch`, `default: break;`. Before, its line made
+  a detour to the side and back (a zigzag).
+
 ## 2.7.1
 
 ### Fixed
