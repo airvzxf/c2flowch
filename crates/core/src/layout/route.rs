@@ -127,15 +127,42 @@ pub(crate) fn route_all(
         grid.add(p);
     }
     let mut failed = 0;
-    for r in routes {
-        if let Some(p) = search(&grid, r) {
+    // Jumps already routed, by their targets: a later jump to the same place
+    // may join one of their lines instead of reaching the target itself,
+    // whose entry the first line may have taken.
+    let mut done: Vec<(&[(Pt, Dir)], Path)> = Vec::new();
+    for orig in routes {
+        let mut r = orig.clone();
+        for (_, p) in done.iter().filter(|(t, _)| *t == orig.targets.as_slice()) {
+            r.targets.extend(join_targets(p));
+        }
+        if let Some(p) = search(&grid, &r) {
             grid.add(&p);
-            paths.push(p);
+            paths.push(p.clone());
+            done.push((orig.targets.as_slice(), p));
         } else {
             failed += 1;
         }
     }
     failed
+}
+
+/// The cells where another line may join `p` from the side: its straight
+/// cells, without the first one (where the jump starts) and the arrowhead.
+fn join_targets(p: &Path) -> Vec<(Pt, Dir)> {
+    let cells = p.cells();
+    let inner = cells.len().saturating_sub(2);
+    let masks = p.masks();
+    cells
+        .iter()
+        .take(inner)
+        .skip(1)
+        .flat_map(|c| match masks.get(c) {
+            Some(&m) if m == UP | DOWN => vec![(*c, Dir::Left), (*c, Dir::Right)],
+            Some(&m) if m == LEFT | RIGHT => vec![(*c, Dir::Up), (*c, Dir::Down)],
+            _ => vec![],
+        })
+        .collect()
 }
 
 fn search(g: &Grid, r: &Route) -> Option<Path> {
