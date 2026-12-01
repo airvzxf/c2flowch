@@ -1,0 +1,43 @@
+---
+source: crates/core/tests/samples.rs
+expression: p.to_yaml().unwrap()
+---
+title: jump_rails_apart.c
+lang: en
+functions:
+- name: m
+  params:
+  - a
+  body:
+  - for:
+      init: j <- 0
+      cond: j < 3
+      update: j <- j + 1
+      body:
+      - if:
+          cond: a = 0
+          then:
+          - continue
+      - do_while:
+          body:
+          - process: a <- a - 1
+          cond: a > 5
+- name: p
+  params:
+  - x
+  body:
+  - label: retry
+  - process: x <- x + 1
+  - for:
+      body:
+      - if:
+          cond: x = 5
+          then:
+          - goto: done
+      - process: x <- x + 1
+      - if:
+          cond: x > 9
+          then:
+          - goto: retry
+  - label: done
+  - return: x

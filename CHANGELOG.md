@@ -19,6 +19,8 @@
   body. Before, its exit line was up to four rows too long.
 - A second `goto` to a label that another `goto` already reaches joins
   that one's line. Before, it ended in a short line that went nowhere.
+- A `goto`, `break` or `continue` line with no free column beside a
+  branch or a loop's back edge opens one, so the lines never touch (`||`).
 
 ## 2.7.0
 
