@@ -282,19 +282,24 @@ fn suffixed(path: &Path, suffix: &str) -> PathBuf {
 
 fn png(svg: &str) -> Result<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
-    let mut fonts = usvg::fontdb::Database::new();
-    fonts.load_system_fonts();
-    // Embedded so that the image looks the same on every machine.
-    fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Medium.ttf").to_vec());
-    fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Bold.ttf").to_vec());
-    fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Italic.ttf").to_vec());
-    fonts.set_monospace_family("IBM Plex Mono");
-    fonts.set_sans_serif_family("IBM Plex Mono");
-    let opt = usvg::Options {
-        fontdb: std::sync::Arc::new(fonts),
+    let font_resolver = usvg::FontdbResolver::new(|| {
+        let mut fonts = usvg::fontdb::Database::new();
+        fonts.load_system_fonts();
+        // Embedded so that the image looks the same on every machine.
+        fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Medium.ttf").to_vec());
+        fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Bold.ttf").to_vec());
+        fonts.load_font_data(include_bytes!("../fonts/IBMPlexMono-Italic.ttf").to_vec());
+        fonts.set_monospace_family("IBM Plex Mono");
+        fonts.set_sans_serif_family("IBM Plex Mono");
+        fonts
+    });
+    let opt = usvg::Options::default();
+    let resolvers = usvg::Resolvers {
+        font: &font_resolver,
         ..Default::default()
     };
-    let tree = usvg::Tree::from_str(svg, &opt).map_err(|e| anyhow!("SVG parsing failed: {e}"))?;
+    let tree = usvg::Tree::from_str(svg, &opt, &resolvers)
+        .map_err(|e| anyhow!("SVG parsing failed: {e}"))?;
     let size = tree.size().to_int_size();
     let mut pixmap = tiny_skia::Pixmap::new(size.width(), size.height())
         .ok_or_else(|| anyhow!("the image is too large"))?;

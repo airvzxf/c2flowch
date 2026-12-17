@@ -106,7 +106,7 @@ The checksum shows that the download is complete; the attestation shows
 that the release workflow of this repository built the file (from
 version 2.5.4 on).
 
-To build from source you need Rust 1.88 or later. Install the release
+To build from source you need Rust 1.89 or later. Install the release
 from [crates.io](https://crates.io/crates/c2flowch), or the latest code
 from this repository:
 

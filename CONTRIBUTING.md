@@ -11,7 +11,7 @@ output of `c2flowch --version` helps too.
 
 ## Build and test
 
-You need Rust 1.88 or later (`rust-version` in `Cargo.toml`).
+You need Rust 1.89 or later (`rust-version` in `Cargo.toml`).
 
 ```bash
 cargo build
